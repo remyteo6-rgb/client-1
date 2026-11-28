@@ -2131,6 +2131,9 @@ def compute_touches_page(instances, manual=None):
         zc = [z for z in zsegs if t0 + 5 <= z[0] <= t0 + 11]
         if not zc:
             zc = [z for z in zsegs if z[0] - 0.5 <= t0 + 8 <= z[1] + 0.5]
+        if not zc:
+            # Jeu très rapide (essai direct après la touche) : la zone démarre un peu plus tard, jusqu'à 16 s.
+            zc = [z for z in zsegs if t0 + 5 <= z[0] <= t0 + 16]
         zone = zc[0][2] if zc else ""
         rows.append({"num": n, "key": key, "zone": zone, "lancement": man.get("lancement") or "",
                      "lance": lance, "annonce": annonce, "qb": qb, "tank": tank, "resultat": resultat,
