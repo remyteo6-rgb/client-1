@@ -183,6 +183,11 @@ function preparePrint() { setTimeout(() => window.print(), 100); }
                 document.getElementById('disAvants').textContent = res.avants;
                 document.getElementById('disTrois').textContent = res.trois_quarts;
                 document.getElementById('disEquipe').textContent = res.equipe;
+                // Les catégories de droite suivent les types (Off / Déf / Conq) saisis sur les joueurs.
+                if (res.categories) document.querySelectorAll('.dis-cat').forEach(function (box) {
+                    var inp = box.querySelector('.dis-in-cat'), v = res.categories[box.dataset.cat];
+                    if (inp && v !== undefined && document.activeElement !== inp) inp.value = v;
+                });
                 say('Enregistré.');
             })
             .catch(function () { say("L'enregistrement n'a pas abouti : recharge la page et réessaie.", true); });

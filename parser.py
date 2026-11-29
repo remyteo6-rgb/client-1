@@ -1847,9 +1847,10 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
         gs = DISCIPLINE_CATEGORY_GROUPS | ({"DISCIPLINES"} if team_code else set())
         return _discipline_category({_normalize_tag(t) for g in gs for t in groups.get(g, [])})
 
-    def _count_fault(code, groups, reasons, cat=None, t=None):
+    def _count_fault(code, groups, reasons, cat=None, t=None, cat_eq=None):
         row = players.setdefault(code, {"fautes": 0, "reasons": Counter(), "yellow": 0, "red": 0,
-                                        "off": 0, "def": 0, "autre": 0, "temps": []})
+                                        "off": 0, "def": 0, "autre": 0, "temps": [],
+                                        "liste": []})
         row["fautes"] += 1
         if t is not None:
             row["temps"].append(float(t))
@@ -1858,7 +1859,10 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
         if cat is None:
             dd = {_normalize_tag(t) for t in groups.get("DISCIPLINES", [])}
             cat = "Attack" if "DISCIPLINES OFF" in dd else ("Defence" if "DISCIPLINES DEF" in dd else None)
-        row["off" if cat == "Attack" else "def" if cat == "Defence" else "autre"] += 1
+        col = "off" if cat == "Attack" else "def" if cat == "Defence" else "autre"
+        row[col] += 1
+        # Colonne de la faute et catégorie d'équipe où elle est comptée, pour suivre les changements de type à la main.
+        row["liste"].append((col, cat_eq or _category_of(groups) or "Other"))
         for r in reasons:
             row["reasons"][r] += 1
         for g in DISCIPLINE_CARD_GROUPS:
@@ -1900,7 +1904,7 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
             team_faults_with_player += 1
             reasons = _reasons_of(groups)
             _cat1 = _category_of(groups, team_code=True)
-            _count_fault(fautif, groups, reasons, _cat1, inst.get("start"))
+            _count_fault(fautif, groups, reasons, _cat1, inst.get("start"), _cat1)
             _count_category(groups, reasons, _cat1)
 
     # 2) Sinon (fichiers actuels) : les labels Disciplines posés sur les codes joueurs,
@@ -1943,7 +1947,7 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
                     _t, code, groups = candidates[best]
                     reasons = _reasons_of(groups) + treasons
                     # Catégorie vague du code d'équipe (« Autres ») : le label « Disciplines Off / Def » du joueur prime.
-                    _count_fault(code, groups, reasons, None if tcat == "Other" else tcat, t0)
+                    _count_fault(code, groups, reasons, None if tcat == "Other" else tcat, t0, tcat)
                     _count_category(groups, reasons, tcat)
                 elif tcat:
                     # Faute sans joueur rapproché : sa catégorie compte quand même pour l'équipe.
@@ -1985,6 +1989,7 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
             entries.append((n.upper(), n, ("avants" if pos in _FORWARD_POSITIONS else "3/4") if pos else None))
 
     rows = []
+    cat_adj = Counter()  # corrections de type saisies à la main : fautes déplacées d'une catégorie à l'autre
     for display, code, groupe in entries:
         auto = players.get(code) if code else None
         key = display
@@ -2015,6 +2020,30 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
             # Répartition saisie à la main (Off / Déf / Conquête) : elle fait foi, le total en est la somme.
             split = {k: int(ms.get(k) or 0) for k in ("off", "def", "autre")}
             fautes = sum(split.values())
+            # Fautes que le joueur avait déjà dans le XML et dont tu changes le type : elles changent aussi de
+            # catégorie à droite (Off → Attack, Déf → Defence, Conq → Set Piece). Une faute ajoutée à un joueur
+            # sans changement de type n'y touche pas : le code d'équipe l'a déjà comptée dans sa catégorie.
+            a0 = {k: (auto or {}).get(k, 0) for k in ("off", "def", "autre")}
+            moins = {k: a0[k] - split[k] for k in a0 if a0[k] > split[k]}
+            plus = {k: split[k] - a0[k] for k in a0 if split[k] > a0[k]}
+            n = min(sum(moins.values()), sum(plus.values()))
+            liste = list((auto or {}).get("liste") or [])
+            enleve = 0
+            for k, v in moins.items():
+                for _ in range(v):
+                    if enleve >= n:
+                        break
+                    cat_src = next((c for col, c in liste if col == k), None)
+                    if cat_src:
+                        liste.remove((k, cat_src))
+                        cat_adj[cat_src] -= 1
+                    enleve += 1
+            reste = n
+            for k, v in plus.items():
+                mis = min(v, reste)
+                reste -= mis
+                cat_adj["Attack" if k == "off" else "Defence" if k == "def" else "Set Piece"] += mis
+
         rows.append({"key": key, "name": display, "code": code, "fautes": fautes, "fautes_auto": fautes_auto,
                      "raison": raison, "carton": carton, "groupe": groupe, "split": split,
                      "temps": sorted((auto or {}).get("temps") or [])})
@@ -2023,7 +2052,7 @@ def _compute_discipline_calcul(instances, row_order=None, cards=None, compositio
     for label, _k in DISCIPLINE_CATEGORIES:
         man = man_cats.get(label) or {}
         auto_reasons = [f"{r} x{n}" if n > 1 else r for r, n in categories[label]["reasons"].most_common()]
-        count = man.get("count") if isinstance(man.get("count"), int) else categories[label]["count"]
+        count = man.get("count") if isinstance(man.get("count"), int) else max(0, categories[label]["count"] + cat_adj.get(label, 0))
         reasons_txt = man.get("reasons") if man.get("reasons") is not None else "\n".join(auto_reasons)
         cats.append({"label": label, "count": count, "count_auto": categories[label]["count"],
                      "reasons_text": reasons_txt,
