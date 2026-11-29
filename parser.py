@@ -2279,6 +2279,24 @@ def compute_melees_page(instances):
         if k is not None:
             pen.setdefault(k, {})["pour"] = True
 
+    # Codage sur les joueurs : label « Gagné » (groupe « Mêlée def ») = pénalité obtenue en mêlée ; « Pénalisés » =
+    # pénalité concédée. Rattaché à la mêlée qui précède de moins de 15 s (la mêlée est codée juste avant).
+    joueurs_melee = _new_convention_player_names(instances)
+    for inst in instances:
+        if _normalize_tag(inst.get("code_raw")) not in joueurs_melee:
+            continue
+        t = debut(inst)
+        for lab in inst.get("labels") or []:
+            if _normalize_tag(lab.get("group")) not in ("MELEE DEF", "MELEES DEF"):
+                continue
+            txt = _normalize_tag(lab.get("text"))
+            sens = "pour" if txt in ("GAGNE", "GAGNEE") else ("contre" if txt in ("PENALISE", "PENALISES") else None)
+            if not sens:
+                continue
+            avant = [j for j in range(len(melees)) if 0 <= t - debut(melees[j][1]) <= 15]
+            if avant:
+                pen.setdefault(max(avant, key=lambda j: debut(melees[j][1])), {})[sens] = True
+
     rows, stats = [], {c: {"jouees": 0, "gagnees": 0, "perdues": 0, "rejouees": 0,
                            "tqb_plus": 0, "tqb_moins": 0, "pen_pour": 0, "pen_contre": 0} for c in ("off", "def")}
     for n, (cote, inst) in enumerate(melees, start=1):
