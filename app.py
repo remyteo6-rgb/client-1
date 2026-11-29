@@ -3325,7 +3325,8 @@ def match_possessions(match_id):
         return redirect(url_for("match_detail", match_id=match_id))
     possessions = compute_possession_log(match["instances"])
     possession_summary = compute_possession_summary(match["instances"])
-    board = compute_possession_board(match["instances"], (match.get("manual_stats") or {}).get("possessions"))
+    board = compute_possession_board(match["instances"], (match.get("manual_stats") or {}).get("possessions"),
+                                     (match.get("manual_stats") or {}).get("touches"))
     imports = ([(k, v.get("label") or k) for k, v in _possessions_imports().items()]
                if session.get("is_admin") and board and not (match.get("manual_stats") or {}).get("possessions") else [])
     return render_template("match_possessions.html", match=match, data=possessions,
@@ -5464,7 +5465,7 @@ def _vs_valeurs(m):
     pre_res = [t for t in pre if t.get("res")]
     pre_sec = [t["sec"] for t in pre if t.get("sec") is not None]
     poss = {}
-    for sec in compute_possession_board(ins, ms.get("possessions")) or []:
+    for sec in compute_possession_board(ins, ms.get("possessions"), ms.get("touches")) or []:
         saisis = [r for r in sec["rows"] if (r["vals"].get("resultat") or "").strip() or r.get("tone")]
         poss["poss_" + sec["key"]] = round(100 * sum(1 for r in saisis if r.get("tone") == "pos") / len(saisis)) if saisis else None
     return {
@@ -5843,7 +5844,8 @@ def _possessions_reussite(selected):
     tot = {k: {"titre": t, "n": 0, "saisis": 0, "pos": 0, "neg": 0, "neu": 0} for k, t, _c in POSSESSION_BOARD}
     par_match = []
     for m in selected:
-        board = compute_possession_board(m.get("instances") or [], (m.get("manual_stats") or {}).get("possessions")) or []
+        board = compute_possession_board(m.get("instances") or [], (m.get("manual_stats") or {}).get("possessions"),
+                                         (m.get("manual_stats") or {}).get("touches")) or []
         ligne = {"id": m["id"], "date": m.get("match_date"), "opponent": m.get("opponent") or "?", "sec": {}}
         for sec in board:
             d = tot[sec["key"]]

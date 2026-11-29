@@ -5397,12 +5397,20 @@ def possession_tone(text):
     return "neu"
 
 
-def compute_possession_board(instances, overrides=None):
+def compute_possession_board(instances, overrides=None, touches_manual=None):
     """Lignes pré-créées des tableaux de la page « Nos possessions » (une par action UBB),
     avec les valeurs déjà saisies (overrides[section][clé][champ]). None si le match n'a aucune
     de ces actions."""
     half_time = detect_half_time(instances)
     period_of = _period_lookup(instances)
+    # Touches : Options = lancement et QB = QB de la page Touches (saisis une seule fois là-bas) ; une valeur
+    # saisie directement sur cette page garde la priorité.
+    page_touches = {}
+    try:
+        for tr in (compute_touches_page(instances, touches_manual) or {}).get("rows") or []:
+            page_touches[tr["key"]] = tr
+    except Exception:
+        page_touches = {}
     wanted = {}
     for sec, codes in POSSESSION_BOARD_CODES.items():
         for c in codes:
@@ -5416,7 +5424,13 @@ def compute_possession_board(instances, overrides=None):
         if sec is None:
             continue
         key = gold_entry_key(inst.get("start"))
-        saved = ((overrides or {}).get(sec) or {}).get(key) or {}
+        saved = dict(((overrides or {}).get(sec) or {}).get(key) or {})
+        if sec == "touches" and key in page_touches:
+            tr = page_touches[key]
+            if not saved.get("option") and tr.get("lancement"):
+                saved["option"] = tr["lancement"]
+            if not saved.get("qb") and tr.get("qb") is not None:
+                saved["qb"] = "ok" if tr["qb"] else "ko"
         half = (2 if (inst.get("start") or 0) >= half_time else 1) if half_time is not None \
             else (2 if period_of(inst) in ("40-60", "60-80") else 1)
         rows[sec].append({"key": key, "start": inst.get("start") or 0, "half": half, "vals": dict(saved),
