@@ -21,7 +21,7 @@
     <div class="att-grid">
         {% for g in f.attentes %}
         <div class="att-card">
-            <div class="att-card-head"><span>{{ g.nom }}</span><span class="att-part">{{ g.part }} %</span></div>
+            <div class="att-card-head"><span>{{ g.nom }}</span></div>
             <ul>{% for c in g.criteres %}<li><span>{{ c.label }}</span><strong>{{ c.cible }}</strong></li>{% endfor %}</ul>
         </div>
         {% endfor %}
