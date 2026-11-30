@@ -6954,6 +6954,43 @@ def season_bareme():
                            plaquage_rate_max=bareme.PLAQUAGE_RATE[1], calage=bareme.CALAGE, **ctx)
 
 
+def _fmt_nb(v):
+    v = float(v)
+    return str(int(v)) if v == int(v) else str(round(v, 1)).replace(".", ",")
+
+
+@app.route("/season/attendus")
+def season_attendus():
+    """Fiche des attendus du club, un poste après l'autre : uniquement les attentes et leurs cibles
+    (lues dans le barème), sans aucune statistique de joueur."""
+    selected, ctx = _season_common("bareme")
+    bar_full = _bareme_courant()
+    fiches = []
+    for p in bareme.POSTES:
+        groupes = {}
+        for crit, v in bar_full.get(p, {}).items():
+            if crit not in bareme.CRITERES or not v or v[0] <= 0:
+                continue
+            nom = bareme.ATTENTE_DU_CRITERE.get(p, {}).get(crit) or "Autres"
+            lib, typ = bareme.CRITERES[crit][0], bareme.CRITERES[crit][1]
+            if crit in bareme.INVERSES:
+                cible = f"le moins possible (0/10 à {_fmt_nb(v[1])} / 80 min)"
+            elif typ == "pct":
+                cible = f"{_fmt_nb(v[1])} %"
+            else:
+                cible = f"{_fmt_nb(v[1])} / 80 min"
+            g = groupes.setdefault(nom, {"nom": nom, "poids": 0, "criteres": []})
+            g["poids"] += v[0]
+            g["criteres"].append({"label": lib, "cible": cible, "poids": v[0]})
+        total = sum(g["poids"] for g in groupes.values()) or 1
+        liste = sorted(groupes.values(), key=lambda g: -g["poids"])
+        for g in liste:
+            g["part"] = round(100 * g["poids"] / total)
+            g["criteres"].sort(key=lambda c: -c["poids"])
+        fiches.append({"poste": p, "libelle": PROFIL_LIBELLE.get(p, p), "attentes": liste})
+    return render_template("season_attendus.html", fiches=fiches, non_mesurables=bareme.NON_MESURABLES, **ctx)
+
+
 @app.route("/season/comparer")
 def season_comparer():
     selected, ctx = _season_common("comparer")

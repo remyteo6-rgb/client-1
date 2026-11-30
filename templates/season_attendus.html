@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_ppid_icons.html" as icons %}
+{% set active = 'notes' %}
+{% block title %}Attendus par poste — Saison{% endblock %}
+{% block content %}
+<div class="page-header no-print">
+    <div>
+        <p style="margin:0 0 6px;"><a href="{{ url_for('season_notes') }}">← Retour aux notes</a></p>
+        <h1>{{ icons.chart() }} Attendus par poste</h1>
+        <p class="subtitle">Ce que le club attend à chaque poste, avec la cible de chaque critère. Les cibles viennent du <a href="{{ url_for('season_bareme') }}">barème</a> : si tu les changes là-bas, cette fiche suit.</p>
+        <p class="att-nav">{% for f in fiches %}<a href="#poste-{{ loop.index }}">{{ f.libelle }}</a>{% endfor %}</p>
+    </div>
+</div>
+{% for f in fiches %}
+<div class="report-board board-free att-board" id="poste-{{ loop.index }}">
+    <div class="report-head">
+        <img class="report-head-crest" src="{{ url_for('static', filename='logo.png') }}" alt="">
+        <span class="report-title">ATTENDUS</span>
+        <span class="zg-heading"><span class="zg-heading-title">{{ f.libelle|upper }}</span><span class="zg-heading-sub">Poste {{ loop.index }} / {{ fiches|length }}</span></span>
+    </div>
+    <div class="att-grid">
+        {% for g in f.attentes %}
+        <div class="att-card">
+            <div class="att-card-head"><span>{{ g.nom }}</span><span class="att-part">{{ g.part }} %</span></div>
+            <ul>{% for c in g.criteres %}<li><span>{{ c.label }}</span><strong>{{ c.cible }}</strong></li>{% endfor %}</ul>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="att-foot"><strong>Non mesurable en statistiques</strong> (jugé par le staff) : {{ non_mesurables|join(' · ') }}.</p>
+</div>
+{% endfor %}
+{% endblock %}

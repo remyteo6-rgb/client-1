@@ -4106,3 +4106,17 @@ span.pres-crest-ini { display: flex; align-items: center; justify-content: cente
 .dis-video h3{margin:0 0 6px;font-family:Oswald,sans-serif;letter-spacing:.04em;color:#530d34}
 .dis-video-list{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px}
 .dis-video-t{display:inline-block;margin:0 4px 0 6px;padding:1px 7px;border-radius:10px;background:#f3e7ed;color:#530d34;font-variant-numeric:tabular-nums}
+
+/* Attendus par poste */
+.att-nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.att-nav a{padding:3px 12px;border-radius:14px;background:#f3e7ed;color:#530d34;font-size:13px;text-decoration:none}
+.att-board{margin-bottom:18px;scroll-margin-top:12px}
+.att-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:16px 20px}
+.att-card{background:#fff;border:1px solid #e3d8de;border-radius:10px;overflow:hidden}
+.att-card-head{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#530d34;color:#fff;font-family:Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.att-part{background:rgba(255,255,255,.18);border-radius:10px;padding:1px 10px;font-size:13px}
+.att-card ul{list-style:none;margin:0;padding:6px 14px 10px}
+.att-card li{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid #f0e8ec}
+.att-card li:last-child{border-bottom:0}
+.att-card li strong{white-space:nowrap;color:#530d34}
+.att-foot{margin:0;padding:0 20px 14px;color:#6a6a6a;font-size:13px}
