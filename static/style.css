@@ -4120,3 +4120,17 @@ span.pres-crest-ini { display: flex; align-items: center; justify-content: cente
 .att-card li:last-child{border-bottom:0}
 .att-card li strong{white-space:nowrap;color:#530d34}
 .att-foot{margin:0;padding:0 20px 14px;color:#6a6a6a;font-size:13px}
+
+/* Présentation : cartons */
+.pres-carton{display:inline-block;width:.7em;height:.95em;border-radius:2px;margin-right:6px;vertical-align:-.1em}
+.pres-carton-J{background:#f2c200}
+.pres-carton-R{background:#c8261e}
+/* Présentation : en-tête resserré pour laisser la place aux marqueurs et aux cartons */
+.pres-main { gap: 14px; padding-top: 14px; }
+.pres-crest { width: 150px; height: 150px; }
+.pres-team { gap: 6px; }
+.pres-name { font-size: 1.6rem; }
+.pres-score { padding: 2px 44px 6px; }
+.pres-score b { font-size: 6.5rem; }
+.pres-score i { font-size: 3.6rem; }
+span.pres-crest-ini { font-size: 5rem; }

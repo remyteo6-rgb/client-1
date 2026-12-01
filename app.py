@@ -4137,9 +4137,26 @@ def match_presentation(match_id):
                     "transfo_bot": _botteurs(transfos), "pen_bot": _botteurs([e for e in tous if e["side"] == side and e["kind"] == "penalties"]),
                     "drop_tent": sum(1 for e in tous if e["side"] == side and e["kind"] == "drops"),
                 }
+    # Cartons : codés dans le XML (joueur + minute), complétés par ceux saisis à la main sur la page Discipline / Composition.
+    cartons = {"own": [], "adverse": []}
+    if match.get("instances"):
+        try:
+            for c in _parser.compute_cartons(match["instances"]):
+                cartons[c["side"]].append({"couleur": c["couleur"], "minute": int(c["minute"]) + 1,
+                                           "joueur": _joueur_nom_affiche(c["joueur"]) if c["joueur"] else None})
+            deja = {_parser._normalize_tag(c["joueur"]) for c in cartons["own"] if c["joueur"]}
+            dis = compute_discipline(match["instances"], match.get("row_order"), match.get("player_match_stats"),
+                                     match.get("composition"), (match.get("manual_stats") or {}).get("discipline"))
+            for r in dis.get("rows") or []:
+                nom = r.get("name") or ""
+                if r.get("carton") in ("J", "R") and nom and not any(
+                        _parser._normalize_tag(nom) in d_ or d_ in _parser._normalize_tag(nom) for d_ in deja):
+                    cartons["own"].append({"couleur": r["carton"], "minute": None, "joueur": _joueur_nom_affiche(nom)})
+        except Exception:
+            pass
     d = match.get("match_date")
     date_txt = d.strftime("%d/%m/%Y") if hasattr(d, "strftime") else (f"{str(d)[8:10]}/{str(d)[5:7]}/{str(d)[0:4]}" if d else "")
-    return render_template("match_presentation.html", match=match, own=own, adverse=adv, marqueurs=marqueurs,
+    return render_template("match_presentation.html", match=match, own=own, adverse=adv, marqueurs=marqueurs, cartons=cartons,
                            assets=_review_assets(match), date_txt=date_txt)
 
 

@@ -1184,6 +1184,64 @@ def compute_score_timeline(instances):
             "own": score["own"], "adverse": score["adverse"]}
 
 
+def compute_cartons(instances):
+    """Cartons du match (label « Carton jaune / rouge », ou groupe Carton) : côté, joueur (UBB seulement, l'adversaire
+    n'est pas tagué joueur par joueur), couleur et minute de jeu (mi-temps retirée). Trié par minute."""
+    if not instances:
+        return []
+    adv_token = _detect_adverse_token(instances)
+    joueurs = _new_convention_player_names(instances)
+    debut = min((i.get("start") or 0) for i in instances if i.get("start") is not None)
+    actions = sorted([(i.get("start") or 0, i.get("end") or i.get("start") or 0) for i in instances
+                      if (i.get("end") or 0) - (i.get("start") or 0) < 240 and i.get("start") is not None])
+    f1 = d2 = None
+    if actions:
+        fin_max = actions[0][1]
+        trous = []
+        for s, e in actions[1:]:
+            if s - fin_max >= 240:
+                trous.append((s - fin_max, fin_max, s))
+            fin_max = max(fin_max, e)
+        if trous:
+            _, f1, d2 = max(trous)
+
+    def minute(t):
+        if f1 is None or t <= f1:
+            return max(0.0, (t - debut) / 60.0)
+        return (f1 - debut) / 60.0 + max(0.0, (t - d2) / 60.0)
+
+    out, vus = [], set()
+    for inst in instances:
+        code = _normalize_tag(inst.get("code_raw"))
+        tokens = code.split()
+        couleur = None
+        for lab in inst.get("labels") or []:
+            t = _normalize_tag(lab.get("text"))
+            g = _normalize_tag(lab.get("group"))
+            if "ROUGE" in t and (g in DISCIPLINE_CARD_GROUPS or "CARTON" in t or g == "DISCIPLINES"):
+                couleur = "R"
+                break
+            if "JAUNE" in t and (g in DISCIPLINE_CARD_GROUPS or "CARTON" in t or g == "DISCIPLINES"):
+                couleur = "J"
+        if not couleur:
+            continue
+        if code in joueurs:
+            side, nom = "own", inst.get("code_raw")
+        elif len(tokens) == 2 and tokens[1] == "DISCIPLINES":
+            side = "own" if tokens[0] == "UBB" else "adverse"
+            nom = None
+        else:
+            continue
+        cle = (side, nom, couleur, round(inst.get("start") or 0))
+        if cle in vus:
+            continue
+        vus.add(cle)
+        out.append({"side": side, "joueur": nom, "couleur": couleur, "minute": round(minute(inst.get("start") or 0), 1),
+                    "t": inst.get("start") or 0})
+    out.sort(key=lambda c: c["minute"])
+    return out
+
+
 def render_score_timeline_svg(r, adverse_name="Adversaire"):
     """Courbe en escalier du score cumulé (UBB en bordeaux, adversaire en gris-bleu), marqueurs E / T / P / D
     sur chaque action, mi-temps en pointillé. Rendu côté serveur, sans bibliothèque."""

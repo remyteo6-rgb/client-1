@@ -3,7 +3,7 @@
 {% set active = 'presentation' %}
 {% block content %}
 {# Première diapo du rapport : score, blasons et marqueurs. L'adversaire n'est pas tagué joueur par joueur : ses marqueurs n'ont que la minute. #}
-{% macro marqueurs_cote(m, side) %}
+{% macro marqueurs_cote(m, side, cartons=[]) %}
 <div class="pres-col pres-col-{{ side }}">
     {% if m %}
     {% for cle, titre, tent, bot in (('essais', 'Essais', none, none), ('penalites', 'Pénalités', m.pen_tent, m.pen_bot), ('drops', 'Drops', m.drop_tent, none)) %}
@@ -14,6 +14,10 @@
     {% endfor %}
     {% if m.transfos[1] %}<div class="pres-bloc"><div class="pres-bloc-t">Transformations · {% if m.transfo_bot %}{% for b in m.transfo_bot %}{{ b.nom }} {{ b.ok }}/{{ b.tot }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}{{ m.transfos[0] }}/{{ m.transfos[1] }}{% endif %}</div></div>{% endif %}
     {% else %}<div class="pres-vide">Marqueurs non disponibles</div>{% endif %}
+    {% if cartons %}
+    <div class="pres-bloc"><div class="pres-bloc-t">Cartons</div>
+        <div class="pres-mks">{% for c in cartons %}<span class="pres-mk"><i class="pres-carton pres-carton-{{ c.couleur }}"></i>{% if c.joueur %}<b>{{ c.joueur }}</b> {% endif %}{% if c.minute %}{{ c.minute }}'{% endif %}</span>{% endfor %}</div></div>
+    {% endif %}
 </div>
 {% endmacro %}
 
@@ -35,8 +39,8 @@
             </div>
         </div>
         <div class="pres-marq">
-            {{ marqueurs_cote(marqueurs.own, 'own') }}
-            {{ marqueurs_cote(marqueurs.adverse, 'adverse') }}
+            {{ marqueurs_cote(marqueurs.own, 'own', cartons.own) }}
+            {{ marqueurs_cote(marqueurs.adverse, 'adverse', cartons.adverse) }}
         </div>
     </div>
 </div>
