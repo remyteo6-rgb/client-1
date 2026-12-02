@@ -4134,3 +4134,4 @@ span.pres-crest-ini { display: flex; align-items: center; justify-content: cente
 .pres-score b { font-size: 6.5rem; }
 .pres-score i { font-size: 3.6rem; }
 span.pres-crest-ini { font-size: 5rem; }
+.tir-eq { color:#b97d00; border-color:#b97d00; } .tir-eq:hover { background:#fff4dc; }

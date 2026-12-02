@@ -2158,6 +2158,11 @@ JOUEURS_SLIDES = [
             {"key": "jap_moins", "label": "JAP −", "kind": "neg"},
             {"key": "coup_envoi", "label": "Coups d'envoi", "kind": "num"},
             {"key": "recep_ce", "label": "Récep. CE", "kind": "num"}]},
+        {"label": "Coup d'envoi", "si": "nouvelle", "cols": [
+            {"key": "ce_plus", "label": "+", "kind": "pos"},
+            {"key": "ce_neutre", "label": "=", "kind": "num"},
+            {"key": "ce_moins", "label": "−", "kind": "neg"},
+            {"key": "ce_pct", "label": "% +", "kind": "pct"}]},
         {"label": "Pénaltouche", "si": "nouvelle", "cols": [
             {"key": "pt_plus", "label": "+", "kind": "pos"},
             {"key": "pt_neutre", "label": "=", "kind": "num"},
@@ -2289,6 +2294,8 @@ def _detail_derives(table, ligne):
         src["plaquage_reussis"] = (src.get("plaquage_dominant", 0) + src.get("plaquage_neutre", 0)
                                    + src.get("plaquage_passif", 0))
     if table == "ruck":
+        cp, cn, cm = src.get("ce_plus", 0) or 0, src.get("ce_neutre", 0) or 0, src.get("ce_moins", 0) or 0
+        src["ce_pct"] = _pct(cp, cp + cn + cm)
         src["transfo_txt"] = (f"{_nbs(src.get('transfo_reussies', 0))}/{_nbs(src.get('transfo_tentees', 0))}"
                               if src.get("transfo_tentees") else 0)
         src["penalite_txt"] = (f"{_nbs(src.get('penalite_reussies', 0))}/{_nbs(src.get('penalite_tentees', 0))}"
@@ -3906,6 +3913,74 @@ def season_tirs():
                           "xml": _tirs_xml(m["instances"]) if m.get("instances") else None})
     return render_template("season_tirs.html", tirs=tous, par_match=par_match, types=TIRS_TYPES,
                            lignes=TIRS_LIGNES, **ctx)
+
+
+# ---- Coup d'envoi (page « COUP D'ENVOI », match et saison) ---------------------------------
+# Même principe que les tirs au but : on clique l'endroit où le ballon retombe (moitié adverse, 5 couloirs, tranches
+# de 10 m depuis leur ligne d'en-but), puis le botteur et le résultat (+ / = / −, comme dans le codage Sportscode).
+CE_RESULTATS = (("+", "+"), ("=", "="), ("-", "−"))
+
+
+def _ce_saisis(manual):
+    """Coups d'envoi saisis : [{id, x, y, col, row, player, res}] (res = '+', '=' ou '-')."""
+    out = []
+    nl = len(TIRS_LIGNES)
+    for t in ((manual or {}).get("ce_map") or []):
+        try:
+            res = t.get("res")
+            if res not in ("+", "=", "-"):
+                continue
+            x, y = min(1.0, max(0.0, float(t["x"]))), min(1.0, max(0.0, float(t["y"])))
+            out.append({"id": str(t.get("id") or "")[:24], "x": round(x, 4), "y": round(y, 4),
+                        "col": min(TIRS_COULOIRS - 1, int(x * TIRS_COULOIRS)), "row": min(nl - 1, int(y * nl)),
+                        "player": str(t.get("player") or "")[:60], "res": res})
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+    return out
+
+
+def _ce_xml(instances):
+    """Coups d'envoi UBB codés dans le XML (code « UBB CE ») : pour contrôler ce qui reste à saisir."""
+    return sum(1 for i in instances or [] if _normalize_tag(i.get("code_raw")) == "UBB CE")
+
+
+@app.route("/match/<int:match_id>/coup-envoi")
+def match_ce(match_id):
+    match = _get_match_or_404(match_id)
+    comp = [n for n in (match.get("composition") or [])[:23]]
+    joueurs = [{"nom": n, "numero": i + 1} for i, n in enumerate(comp) if n and (8 <= i <= 14 or 19 <= i <= 21)]
+    deja = {j["nom"] for j in joueurs}
+    autres = [] if any(comp) else list(match.get("row_order") or []) + list((match.get("player_match_stats") or {}).keys())
+    ce = _ce_saisis(match.get("manual_stats"))
+    for n in autres + [t["player"] for t in ce if t["player"]]:
+        if n and n not in deja:
+            deja.add(n)
+            joueurs.append({"nom": n, "numero": "·"})
+    return render_template("match_ce.html", match=match, ce=ce, joueurs=joueurs, lignes=TIRS_LIGNES,
+                           xml_total=_ce_xml(match.get("instances")), assets=_review_assets(match),
+                           editable=bool(session.get("is_admin")))
+
+
+@app.route("/match/<int:match_id>/coup-envoi/saisie", methods=["POST"])
+@admin_required
+def match_ce_save(match_id):
+    match = _get_match_or_404(match_id)
+    payload = request.get_json(silent=True) or {}
+    manual = match.get("manual_stats") or {}
+    manual["ce_map"] = _ce_saisis({"ce_map": (payload.get("ce") or [])[:300]})
+    db = get_db()
+    db.execute("UPDATE matches SET manual_stats_json = %s WHERE id = %s", (json.dumps(manual), match_id))
+    db.commit()
+    return jsonify({"ok": True, "total": len(manual["ce_map"])})
+
+
+@app.route("/season/coup-envoi")
+def season_ce():
+    selected, ctx = _season_common("ce")
+    tous = []
+    for m in selected:
+        tous += _ce_saisis(m.get("manual_stats"))
+    return render_template("season_ce.html", ce=tous, lignes=TIRS_LIGNES, **ctx)
 
 
 # ---- Jeu au pied (page « JEU AU PIED », match et saison) -------------------------------------

@@ -1,0 +1,233 @@
+{# Terrain des coups d'envoi + tableau des botteurs. Variables : ce, lignes, editable, joueurs (match), save_url (match). #}
+<div class="tir-kpis" id="ce-kpis"></div>
+<div class="tir-wrap">
+    <div class="tir-left">
+        <div class="tir-map-head">
+            <span>Ligne d'en-but adverse</span>
+            <span class="tir-legend" id="ce-legend"></span>
+        </div>
+        <div class="tir-ctrl">
+            <label>Botteur <select id="ce-filter"><option value="">Tous</option></select></label>
+            {% if not editable %}<label class="tir-ctrl-chk"><input type="checkbox" id="ce-marks"> Voir chaque coup d'envoi</label>{% endif %}
+        </div>
+        <div class="tir-pitch"><svg id="ce-svg" viewBox="0 0 700 650" role="img" aria-label="Terrain, moitié de terrain adverse"></svg></div>
+        <p class="tir-foot">Chaque zone : % de coups d'envoi « + » et nombre de « + » / total. {% if editable %}Clique sur le terrain à l'endroit où le ballon retombe, ou sur un point pour le modifier.{% endif %}</p>
+    </div>
+    <div class="tir-right">
+        <div class="sf-panel">
+            <div class="sf-panel-head">RÉUSSITE DES BOTTEURS</div>
+            <table class="stat-table zebra-table tch-perf tch-zone">
+                <thead><tr><th>Joueur</th><th>+</th><th>=</th><th>−</th><th>Total</th><th>% +</th></tr></thead>
+                <tbody id="ce-botteurs"></tbody>
+            </table>
+            <p class="sfs-note" id="ce-botteurs-vide" style="padding:12px 16px;" hidden>Aucun coup d'envoi saisi pour l'instant.</p>
+        </div>
+        <div class="sf-panel" style="margin-top:12px;">
+            <div class="sf-panel-head">PAR DISTANCE</div>
+            <table class="stat-table tir-diff">
+                <thead><tr><th></th><th>Touche g.</th><th>Gauche</th><th>Centre</th><th>Droite</th><th>Touche d.</th></tr></thead>
+                <tbody id="ce-ligne"></tbody>
+            </table>
+            <p class="tir-foot" style="padding:6px 12px 10px;">% de « + » par tranche de 10 m depuis leur ligne d'en-but et par couloir.</p>
+        </div>
+    </div>
+</div>
+
+{% if editable %}
+<div id="ce-pop" class="tir-pop" hidden>
+    <div class="tir-pop-title" id="ce-pop-title"></div>
+    <div id="ce-pop-list" class="tir-pop-list"></div>
+    <div class="tir-pop-form">
+        <label class="tir-pop-row">Botteur
+            <input id="ce-pop-player" list="ce-joueurs" type="text" maxlength="60" placeholder="Choisis ou tape un nom" autocomplete="off">
+            <datalist id="ce-joueurs">{% for j in joueurs %}<option value="{{ j.nom }}">{{ j.numero }}</option>{% endfor %}</datalist>
+        </label>
+        <div class="tir-pop-row">
+            <button type="button" class="tir-btn tir-ok" data-res="+">+</button>
+            <button type="button" class="tir-btn tir-eq" data-res="=">=</button>
+            <button type="button" class="tir-btn tir-ko" data-res="-">−</button>
+        </div>
+        <button type="button" class="tir-link" id="ce-pop-close">Fermer</button>
+    </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+    var EDIT = {{ 'true' if editable else 'false' }};
+    var LIGNES = {{ lignes|tojson }};
+    var COULOIRS = ['Touche gauche', 'Gauche', 'Centre', 'Droite', 'Touche droite'];
+    var LIB = {'+': '+', '=': '=', '-': '−'}, COUL = {'+': '#2e9b45', '=': '#e0a21b', '-': '#d63b30'};
+    var ce = {{ ce|tojson }};
+    {% if editable %}var SAVE_URL = {{ save_url|tojson }};{% endif %}
+    var cur = null, lastPlayer = '', saveTimer = null, fPlayer = '', showMarks = EDIT;
+    function nomCe(t) { return t.player || 'Botteur non précisé'; }
+    function vis() { return fPlayer ? ce.filter(function (t) { return nomCe(t) === fPlayer; }) : ce; }
+    function nbPlus(l) { return l.filter(function (t) { return t.res === '+'; }).length; }
+    function pct(ok, n) { return n ? Math.round(100 * ok / n) : null; }
+    function bordeaux(p) { var a = [240, 213, 221], b = [83, 13, 52]; return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * p / 100); }).join(',') + ')'; }
+    function teinte(p) { return 'hsl(' + Math.round(p * 1.2) + ',' + (p < 50 ? 60 : 50) + '%,' + (p < 50 ? 80 : 70) + '%)'; }
+    function uid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    var NS = 'http://www.w3.org/2000/svg', OY = 50, PW = 700, PH = 600;
+    function sv(tag, attrs, parent, txt) {
+        var e = document.createElementNS(NS, tag);
+        Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+        if (txt != null) e.textContent = txt;
+        if (parent) parent.appendChild(e); return e;
+    }
+    function drawPitch() {
+        var list = vis(), svg = document.getElementById('ce-svg'); svg.innerHTML = '';
+        var light = !showMarks, LN = light ? '#b9b1a5' : '#fff', LT = light ? '#8d8579' : '#fff';
+        for (var r = 0; r < 6; r++) sv('rect', {x: 0, y: OY + r * 100, width: PW, height: 100, fill: light ? (r % 2 ? '#f3efe9' : '#f7f4ef') : (r % 2 ? '#559f5b' : '#4f9a55')}, svg);
+        sv('rect', {x: 0, y: 0, width: PW, height: OY, fill: light ? '#e7e1d7' : '#3d7f43'}, svg);
+        document.getElementById('ce-legend').innerHTML = light ? '0 %<i class="tir-grad"></i>100 %<span class="tir-legend-n"> · couleur atténuée sous 3 coups d\'envoi</span>' : '<i style="background:#2e9b45"></i>+ <i style="background:#e0a21b"></i>= <i style="background:#d63b30"></i>−';
+        function drawCells() {
+            for (var rr = 0; rr < 6; rr++) for (var cc = 0; cc < 5; cc++) {
+                (function (rr, cc) {
+                    var l = list.filter(function (t) { return t.row === rr && t.col === cc; });
+                    if (!l.length) return;
+                    var ok = nbPlus(l), p = pct(ok, l.length);
+                    if (showMarks) {
+                        sv('rect', {x: cc * 140 + 3, y: OY + rr * 100 + 3, width: 134, height: 94, rx: 6, fill: teinte(p), 'fill-opacity': .5}, svg);
+                        sv('rect', {x: cc * 140 + 22, y: OY + rr * 100 + 74, width: 96, height: 20, rx: 10, fill: 'rgba(0,0,0,.5)'}, svg);
+                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 89, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: '#fff'}, svg, p + ' % · ' + ok + '/' + l.length);
+                    } else {
+                        var pe = l.length < 3, fg = p >= 55 && !pe ? '#fff' : '#530d34';
+                        sv('rect', {x: cc * 140 + 4, y: OY + rr * 100 + 4, width: 132, height: 92, rx: 4, fill: bordeaux(p), 'fill-opacity': pe ? .55 : .95}, svg);
+                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 54, 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 800, fill: fg}, svg, p + ' %');
+                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 77, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600, fill: fg, 'fill-opacity': .8}, svg, ok + ' / ' + l.length);
+                    }
+                })(rr, cc);
+            }
+        }
+        if (showMarks) drawCells();
+        var g = sv('g', {stroke: LN, fill: 'none', 'stroke-width': 3}, svg);
+        sv('line', {x1: 0, y1: OY, x2: PW, y2: OY}, g);
+        sv('line', {x1: 0, y1: OY + 50, x2: PW, y2: OY + 50, 'stroke-dasharray': '10 8', 'stroke-width': 2}, g);
+        sv('line', {x1: 0, y1: OY + 220, x2: PW, y2: OY + 220}, g);
+        sv('line', {x1: 0, y1: OY + 500, x2: PW, y2: OY + 500, 'stroke-width': 2, 'stroke-dasharray': '10 8'}, g);
+        [100, 200, 300, 400].forEach(function (y) { sv('line', {x1: 0, y1: OY + y, x2: PW, y2: OY + y, 'stroke-width': 1, 'stroke-opacity': .45, 'stroke-dasharray': '3 6'}, g); });
+        [140, 280, 420, 560].forEach(function (x) { sv('line', {x1: x, y1: OY, x2: x, y2: OY + PH, 'stroke-width': 1, 'stroke-opacity': .45, 'stroke-dasharray': '3 6'}, g); });
+        sv('line', {x1: 1.5, y1: 0, x2: 1.5, y2: OY + PH}, g); sv('line', {x1: PW - 1.5, y1: 0, x2: PW - 1.5, y2: OY + PH}, g);
+        [50, PW - 50].forEach(function (x) { sv('line', {x1: x, y1: OY, x2: x, y2: OY + PH, 'stroke-dasharray': '10 8', 'stroke-width': 2, 'stroke-opacity': .8}, g); });
+        if (!showMarks) drawCells();
+        var po = sv('g', {stroke: light ? '#9d9487' : '#fff', 'stroke-width': 5, 'stroke-linecap': 'round'}, svg);
+        sv('line', {x1: 318, y1: OY, x2: 318, y2: 6}, po); sv('line', {x1: 382, y1: OY, x2: 382, y2: 6}, po); sv('line', {x1: 318, y1: OY - 22, x2: 382, y2: OY - 22}, po);
+        [[100, '10 m'], [200, '20 m'], [300, '30 m'], [400, '40 m'], [500, '50 m']].forEach(function (d) {
+            sv('text', {x: 8, y: OY + d[0] - 5, 'font-size': 15, 'font-weight': 700, fill: LT, 'fill-opacity': .9}, svg, d[1]);
+        });
+        if (showMarks) list.forEach(function (t) {
+            var m = sv('g', {'class': 'tir-mark', transform: 'translate(' + (t.x * PW) + ',' + (OY + t.y * PH) + ')'}, svg);
+            sv('circle', {r: 15, fill: COUL[t.res], stroke: '#fff', 'stroke-width': 3}, m);
+            sv('text', {'text-anchor': 'middle', y: 7, 'font-size': 20, 'font-weight': 900, fill: '#fff'}, m, LIB[t.res]);
+            sv('title', {}, m, 'Coup d\'envoi' + (t.player ? ' · ' + t.player : '') + ' · ' + LIB[t.res]);
+            m.addEventListener('click', function (ev) { ev.stopPropagation(); if (EDIT) ouvrir({x: t.x, y: t.y}, ev); });
+        });
+    }
+
+    function render() {
+        drawPitch();
+        var list = vis();
+        majFiltre();
+        var kp = document.getElementById('ce-kpis'); kp.innerHTML = '';
+        var tot = list.length, ok = nbPlus(list);
+        [['Coups d\'envoi', tot ? String(tot) : '·'], ['% « + »', tot ? pct(ok, tot) + ' %' : '·'],
+         ['« = »', tot ? String(list.filter(function (t) { return t.res === '='; }).length) : '·'],
+         ['« − »', tot ? String(list.filter(function (t) { return t.res === '-'; }).length) : '·']].forEach(function (kv) {
+            var d = el('div', 'tir-kpi'); d.appendChild(el('strong', null, kv[1])); d.appendChild(el('span', null, kv[0])); kp.appendChild(d);
+        });
+        var by = {};
+        list.forEach(function (t) { var k = nomCe(t); (by[k] = by[k] || []).push(t); });
+        var names = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length || a.localeCompare(b); });
+        var tb = document.getElementById('ce-botteurs'); tb.innerHTML = '';
+        names.forEach(function (n) {
+            var l = by[n], tr = el('tr');
+            var p = nbPlus(l), e = l.filter(function (t) { return t.res === '='; }).length, m = l.filter(function (t) { return t.res === '-'; }).length;
+            [n, p || '·', e || '·', m || '·', l.length, pct(p, l.length) + ' %'].forEach(function (v, i) {
+                var td = el('td', null, v); if (i === 5) { td.style.fontWeight = '800'; } tr.appendChild(td);
+            });
+            tb.appendChild(tr);
+        });
+        document.getElementById('ce-botteurs-vide').hidden = names.length > 0;
+        var bl = document.getElementById('ce-ligne'); bl.innerHTML = '';
+        for (var r = 0; r < 6; r++) {
+            var tr = el('tr'); tr.appendChild(el('th', null, LIGNES[r]));
+            for (var c = 0; c < 5; c++) {
+                var l = list.filter(function (t) { return t.row === r && t.col === c; });
+                var td = el('td');
+                td.appendChild(el('b', null, l.length ? pct(nbPlus(l), l.length) + ' %' : '·'));
+                td.appendChild(el('small', null, l.length ? nbPlus(l) + ' / ' + l.length : ''));
+                tr.appendChild(td);
+            }
+            bl.appendChild(tr);
+        }
+    }
+
+    {% if editable %}
+    var pop = document.getElementById('ce-pop');
+    document.body.appendChild(pop);
+    function save() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () {
+            fetch(SAVE_URL, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ce: ce})})
+                .then(function (r) { if (!r.ok) throw new Error(r.status); })
+                .catch(function () { alert("La saisie n'a pas pu être enregistrée. Recharge la page et réessaie."); });
+        }, 200);
+    }
+    var SUIV = {'+': '=', '=': '-', '-': '+'};
+    function listePop() {
+        var box = document.getElementById('ce-pop-list'); box.innerHTML = '';
+        ce.filter(function (t) { return t.row === cur.row && t.col === cur.col; }).forEach(function (t) {
+            var line = el('div', 'tir-line');
+            var tg = el('button', 'tir-link tir-typebtn', LIB[t.res]); tg.type = 'button'; tg.title = 'Changer + / = / −';
+            tg.onclick = function () { t.res = SUIV[t.res]; save(); render(); listePop(); };
+            line.appendChild(tg);
+            line.appendChild(el('span', null, t.player || ''));
+            var del = el('button', 'tir-link tir-del', 'supprimer'); del.type = 'button';
+            del.onclick = function () { ce = ce.filter(function (x) { return x !== t; }); save(); render(); listePop(); };
+            line.appendChild(del); box.appendChild(line);
+        });
+    }
+    function ouvrir(pt, ev) {
+        cur = {x: pt.x, y: pt.y, col: Math.min(4, Math.floor(pt.x * 5)), row: Math.min(5, Math.floor(pt.y * 6))};
+        document.getElementById('ce-pop-title').textContent = LIGNES[cur.row] + ' · ' + COULOIRS[cur.col];
+        document.getElementById('ce-pop-player').value = lastPlayer;
+        listePop();
+        pop.hidden = false;
+        var w = pop.offsetWidth, h = pop.offsetHeight;
+        var x = Math.min(window.innerWidth - w - 8, Math.max(8, ev.clientX - w / 2));
+        var y = ev.clientY + 14; if (y + h > window.innerHeight - 8) y = Math.max(8, ev.clientY - h - 14);
+        pop.style.left = x + window.scrollX + 'px'; pop.style.top = y + window.scrollY + 'px';
+    }
+    document.getElementById('ce-svg').addEventListener('click', function (ev) {
+        var r = this.getBoundingClientRect();
+        var px = (ev.clientX - r.left) / r.width * PW, py = (ev.clientY - r.top) / r.height * (PH + OY) - OY;
+        if (py < 0) return;
+        ouvrir({x: Math.min(1, Math.max(0, px / PW)), y: Math.min(1, Math.max(0, py / PH))}, ev);
+        ev.stopPropagation();
+    });
+    pop.querySelectorAll('[data-res]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            lastPlayer = document.getElementById('ce-pop-player').value;
+            ce.push({id: uid(), x: cur.x, y: cur.y, row: cur.row, col: cur.col, player: lastPlayer, res: b.dataset.res});
+            save(); render(); listePop();
+        });
+    });
+    document.getElementById('ce-pop-close').addEventListener('click', function () { pop.hidden = true; });
+    document.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
+    {% endif %}
+    function majFiltre() {
+        var sel = document.getElementById('ce-filter'), noms = Array.from(new Set(ce.map(nomCe))).sort(function (a, b) { return a.localeCompare(b); });
+        if (fPlayer && noms.indexOf(fPlayer) < 0) fPlayer = '';
+        sel.innerHTML = '';
+        var o0 = el('option', null, 'Tous'); o0.value = ''; sel.appendChild(o0);
+        noms.forEach(function (n) { var o = el('option', null, n); o.value = n; sel.appendChild(o); });
+        sel.value = fPlayer;
+    }
+    document.getElementById('ce-filter').addEventListener('change', function () { fPlayer = this.value; render(); });
+    var chk = document.getElementById('ce-marks');
+    if (chk) chk.addEventListener('change', function () { showMarks = this.checked; render(); });
+    render();
+})();
+</script>

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_ppid_icons.html" as icons %}
+{% set active = 'ce' %}
+{% block title %}Coup d'envoi — Saison{% endblock %}
+{% block content %}
+<div class="page-header no-print">
+    <div>
+        <h1>{{ icons.rugby() }} Coup d'envoi — Saison</h1>
+        <p class="subtitle">Coups d'envoi saisis sur {{ season_selected_count }} match{{ 's' if season_selected_count != 1 else '' }}.</p>
+    </div>
+    <button class="btn btn-secondary" onclick="preparePrint()">{{ icons.print() }} Imprimer / Exporter PDF</button>
+</div>
+{% include "_season_select.html" %}
+<div class="report-board board-free">
+    <div class="report-head">
+        <img class="report-head-crest" src="{{ url_for('static', filename='logo.png') }}" alt="">
+        <span class="report-title">COUP D'ENVOI</span>
+        <span class="report-subtitle">SAISON</span>
+    </div>
+    {% set editable = false %}{% set joueurs = [] %}
+    {% include "_ce_board.html" %}
+</div>
+<div class="card no-print tir-notes"><p class="subtitle">Les coups d'envoi se saisissent sur la page Coup d'envoi de chaque match. Ici : tous les matchs sélectionnés cumulés.</p></div>
+<script>function preparePrint() { setTimeout(function () { window.print(); }, 100); }</script>
+{% endblock %}
