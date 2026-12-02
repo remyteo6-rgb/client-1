@@ -42,6 +42,11 @@
             <input id="ce-pop-player" list="ce-joueurs" type="text" maxlength="60" placeholder="Choisis ou tape un nom" autocomplete="off">
             <datalist id="ce-joueurs">{% for j in joueurs %}<option value="{{ j.nom }}">{{ j.numero }}</option>{% endfor %}</datalist>
         </label>
+        <div class="tir-pop-row">Départ
+            <button type="button" class="tir-btn tir-dep" data-dep="G">Gauche</button>
+            <button type="button" class="tir-btn tir-dep" data-dep="C">Centre</button>
+            <button type="button" class="tir-btn tir-dep" data-dep="D">Droite</button>
+        </div>
         <div class="tir-pop-row">
             <button type="button" class="tir-btn tir-ok" data-res="+">+</button>
             <button type="button" class="tir-btn tir-eq" data-res="=">=</button>
@@ -60,6 +65,7 @@
     var LIB = {'+': '+', '=': '=', '-': '−'}, COUL = {'+': '#2e9b45', '=': '#e0a21b', '-': '#d63b30'};
     var ce = {{ ce|tojson }};
     {% if editable %}var SAVE_URL = {{ save_url|tojson }};{% endif %}
+    var DEPX = {G: .25, C: .5, D: .75}, DEPY = 500 / 600, lastDep = 'C';
     var cur = null, lastPlayer = '', saveTimer = null, fPlayer = '', showMarks = EDIT;
     function nomCe(t) { return t.player || 'Botteur non précisé'; }
     function vis() { return fPlayer ? ce.filter(function (t) { return nomCe(t) === fPlayer; }) : ce; }
@@ -116,6 +122,17 @@
         sv('line', {x1: 318, y1: OY, x2: 318, y2: 6}, po); sv('line', {x1: 382, y1: OY, x2: 382, y2: 6}, po); sv('line', {x1: 318, y1: OY - 22, x2: 382, y2: OY - 22}, po);
         [[100, '10 m'], [200, '20 m'], [300, '30 m'], [400, '40 m'], [500, '50 m']].forEach(function (d) {
             sv('text', {x: 8, y: OY + d[0] - 5, 'font-size': 15, 'font-weight': 700, fill: LT, 'fill-opacity': .9}, svg, d[1]);
+        });
+        var defs = sv('defs', {}, svg);
+        Object.keys(COUL).forEach(function (k) {
+            var mk = sv('marker', {id: 'ce-fl' + (k === '+' ? 'p' : k === '=' ? 'e' : 'm'), viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse'}, defs);
+            sv('path', {d: 'M0,0 L10,5 L0,10 z', fill: COUL[k], stroke: '#fff', 'stroke-width': 1.5, 'stroke-linejoin': 'round'}, mk);
+        });
+        if (showMarks) list.forEach(function (t) {
+            var x1 = DEPX[t.dep || 'C'] * PW, y1 = OY + DEPY * PH, x2 = t.x * PW, y2 = OY + t.y * PH;
+            var d = Math.hypot(x2 - x1, y2 - y1) || 1, rx = x2 - (x2 - x1) / d * 17, ry = y2 - (y2 - y1) / d * 17;
+            sv('line', {x1: x1, y1: y1, x2: rx, y2: ry, stroke: '#fff', 'stroke-width': 8, 'stroke-linecap': 'round'}, svg);
+            sv('line', {x1: x1, y1: y1, x2: rx, y2: ry, stroke: COUL[t.res], 'stroke-width': 3.5, 'stroke-linecap': 'round', 'marker-end': 'url(#ce-fl' + (t.res === '+' ? 'p' : t.res === '=' ? 'e' : 'm') + ')'}, svg);
         });
         if (showMarks) list.forEach(function (t) {
             var m = sv('g', {'class': 'tir-mark', transform: 'translate(' + (t.x * PW) + ',' + (OY + t.y * PH) + ')'}, svg);
@@ -176,6 +193,7 @@
         }, 200);
     }
     var SUIV = {'+': '=', '=': '-', '-': '+'};
+    function majDep() { pop.querySelectorAll('.tir-dep').forEach(function (b) { b.classList.toggle('on', b.dataset.dep === lastDep); }); }
     function listePop() {
         var box = document.getElementById('ce-pop-list'); box.innerHTML = '';
         ce.filter(function (t) { return t.row === cur.row && t.col === cur.col; }).forEach(function (t) {
@@ -193,7 +211,7 @@
         cur = {x: pt.x, y: pt.y, col: Math.min(4, Math.floor(pt.x * 5)), row: Math.min(5, Math.floor(pt.y * 6))};
         document.getElementById('ce-pop-title').textContent = LIGNES[cur.row] + ' · ' + COULOIRS[cur.col];
         document.getElementById('ce-pop-player').value = lastPlayer;
-        listePop();
+        majDep(); listePop();
         pop.hidden = false;
         var w = pop.offsetWidth, h = pop.offsetHeight;
         var x = Math.min(window.innerWidth - w - 8, Math.max(8, ev.clientX - w / 2));
@@ -210,10 +228,11 @@
     pop.querySelectorAll('[data-res]').forEach(function (b) {
         b.addEventListener('click', function () {
             lastPlayer = document.getElementById('ce-pop-player').value;
-            ce.push({id: uid(), x: cur.x, y: cur.y, row: cur.row, col: cur.col, player: lastPlayer, res: b.dataset.res});
+            ce.push({id: uid(), x: cur.x, y: cur.y, row: cur.row, col: cur.col, player: lastPlayer, res: b.dataset.res, dep: lastDep});
             save(); render(); listePop();
         });
     });
+    pop.querySelectorAll('.tir-dep').forEach(function (b) { b.addEventListener('click', function () { lastDep = b.dataset.dep; majDep(); }); });
     document.getElementById('ce-pop-close').addEventListener('click', function () { pop.hidden = true; });
     document.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
     {% endif %}

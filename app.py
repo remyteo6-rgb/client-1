@@ -3933,7 +3933,8 @@ def _ce_saisis(manual):
             x, y = min(1.0, max(0.0, float(t["x"]))), min(1.0, max(0.0, float(t["y"])))
             out.append({"id": str(t.get("id") or "")[:24], "x": round(x, 4), "y": round(y, 4),
                         "col": min(TIRS_COULOIRS - 1, int(x * TIRS_COULOIRS)), "row": min(nl - 1, int(y * nl)),
-                        "player": str(t.get("player") or "")[:60], "res": res})
+                        "player": str(t.get("player") or "")[:60], "res": res,
+                        "dep": t.get("dep") if t.get("dep") in ("G", "C", "D") else "C"})
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
     return out
