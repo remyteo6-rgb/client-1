@@ -3931,10 +3931,15 @@ def _ce_saisis(manual):
             if res not in ("+", "=", "-"):
                 continue
             x, y = min(1.0, max(0.0, float(t["x"]))), min(1.0, max(0.0, float(t["y"])))
+            if t.get("x1") is not None and t.get("y1") is not None:
+                x1, y1 = min(1.0, max(0.0, float(t["x1"]))), min(1.0, max(0.0, float(t["y1"])))
+            else:  # anciens points : départ sur la ligne médiane, à gauche / au centre / à droite
+                x1, y1 = {"G": 0.25, "D": 0.75}.get(t.get("dep"), 0.5), 500 / 600
+            x1, y1 = round(x1, 4), round(y1, 4)
             out.append({"id": str(t.get("id") or "")[:24], "x": round(x, 4), "y": round(y, 4),
                         "col": min(TIRS_COULOIRS - 1, int(x * TIRS_COULOIRS)), "row": min(nl - 1, int(y * nl)),
                         "player": str(t.get("player") or "")[:60], "res": res,
-                        "dep": t.get("dep") if t.get("dep") in ("G", "C", "D") else "C"})
+                        "x1": x1, "y1": y1})
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
     return out
