@@ -8,10 +8,10 @@
         </div>
         <div class="tir-ctrl">
             <label>Botteur <select id="ce-filter"><option value="">Tous</option></select></label>
-            {% if not editable %}<label class="tir-ctrl-chk"><input type="checkbox" id="ce-marks"> Voir chaque coup d'envoi</label>{% endif %}
+            <label class="tir-ctrl-chk"><input type="checkbox" id="ce-marks"> Voir les flèches</label>
         </div>
         <div class="tir-pitch"><svg id="ce-svg" viewBox="0 0 700 650" role="img" aria-label="Terrain, moitié de terrain adverse"></svg></div>
-        <p class="tir-foot">Chaque zone : % de coups d'envoi « + » et nombre de « + » / total. {% if editable %}Clique le départ, puis l'arrivée du ballon ; ou clique sur un point pour le modifier.{% endif %}</p>
+        <p class="tir-foot">Chaque zone : % de coups d'envoi « + », nombre de « + » / total et suspension moyenne (⏱). {% if editable %}Clique le départ, puis l'arrivée du ballon ; coche « Voir les flèches » pour les tracés.{% endif %}</p>
     </div>
     <div class="tir-right">
         <div class="sf-panel">
@@ -28,7 +28,7 @@
                 <thead><tr><th></th><th>Touche g.</th><th>Gauche</th><th>Centre</th><th>Droite</th><th>Touche d.</th></tr></thead>
                 <tbody id="ce-ligne"></tbody>
             </table>
-            <p class="tir-foot" style="padding:6px 12px 10px;">% de « + » par tranche de 10 m depuis leur ligne d'en-but et par couloir.</p>
+            <p class="tir-foot" style="padding:6px 12px 10px;">% de « + » et suspension moyenne (⏱) par tranche de 10 m depuis leur ligne d'en-but et par couloir.</p>
         </div>
     </div>
 </div>
@@ -64,7 +64,7 @@
     var ce = {{ ce|tojson }};
     {% if editable %}var SAVE_URL = {{ save_url|tojson }};{% endif %}
     var pend = null;   // départ posé, en attente de l'arrivée
-    var cur = null, lastPlayer = '', saveTimer = null, fPlayer = '', showMarks = EDIT;
+    var cur = null, lastPlayer = '', saveTimer = null, fPlayer = '', showMarks = false;
     function nomCe(t) { return t.player || 'Botteur non précisé'; }
     function vis() { return fPlayer ? ce.filter(function (t) { return nomCe(t) === fPlayer; }) : ce; }
     function nbPlus(l) { return l.filter(function (t) { return t.res === '+'; }).length; }
@@ -96,13 +96,13 @@
                     var ok = nbPlus(l), p = pct(ok, l.length);
                     if (showMarks) {
                         sv('rect', {x: cc * 140 + 3, y: OY + rr * 100 + 3, width: 134, height: 94, rx: 6, fill: teinte(p), 'fill-opacity': .5}, svg);
-                        sv('rect', {x: cc * 140 + 22, y: OY + rr * 100 + 74, width: 96, height: 20, rx: 10, fill: 'rgba(0,0,0,.5)'}, svg);
-                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 89, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: '#fff'}, svg, p + ' % · ' + ok + '/' + l.length);
                     } else {
                         var pe = l.length < 3, fg = p >= 55 && !pe ? '#fff' : '#530d34';
                         sv('rect', {x: cc * 140 + 4, y: OY + rr * 100 + 4, width: 132, height: 92, rx: 4, fill: bordeaux(p), 'fill-opacity': pe ? .55 : .95}, svg);
-                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 54, 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 800, fill: fg}, svg, p + ' %');
-                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 77, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600, fill: fg, 'fill-opacity': .8}, svg, ok + ' / ' + l.length);
+                        var ms2 = moySusp(l);
+                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + (ms2 != null ? 42 : 54), 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 800, fill: fg}, svg, p + ' %');
+                        sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + (ms2 != null ? 62 : 77), 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600, fill: fg, 'fill-opacity': .8}, svg, ok + ' / ' + l.length);
+                        if (ms2 != null) sv('text', {x: cc * 140 + 70, y: OY + rr * 100 + 84, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 800, fill: fg}, svg, '⏱ ' + fmtS(ms2));
                     }
                 })(rr, cc);
             }
@@ -125,20 +125,19 @@
         });
         var defs = sv('defs', {}, svg);
         Object.keys(COUL).forEach(function (k) {
-            var mk = sv('marker', {id: 'ce-fl' + (k === '+' ? 'p' : k === '=' ? 'e' : 'm'), viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse'}, defs);
+            var mk = sv('marker', {id: 'ce-fl' + (k === '+' ? 'p' : k === '=' ? 'e' : 'm'), viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 4.5, markerHeight: 4.5, orient: 'auto-start-reverse'}, defs);
             sv('path', {d: 'M0,0 L10,5 L0,10 z', fill: COUL[k], stroke: '#fff', 'stroke-width': 1.5, 'stroke-linejoin': 'round'}, mk);
         });
         if (showMarks) list.forEach(function (t) {
             var x1 = t.x1 * PW, y1 = OY + t.y1 * PH, x2 = t.x * PW, y2 = OY + t.y * PH;
-            var d = Math.hypot(x2 - x1, y2 - y1) || 1, rx = x2 - (x2 - x1) / d * 17, ry = y2 - (y2 - y1) / d * 17;
-            sv('line', {x1: x1, y1: y1, x2: rx, y2: ry, stroke: '#fff', 'stroke-width': 8, 'stroke-linecap': 'round'}, svg);
-            sv('line', {x1: x1, y1: y1, x2: rx, y2: ry, stroke: COUL[t.res], 'stroke-width': 3.5, 'stroke-linecap': 'round', 'marker-end': 'url(#ce-fl' + (t.res === '+' ? 'p' : t.res === '=' ? 'e' : 'm') + ')'}, svg);
+            var d = Math.hypot(x2 - x1, y2 - y1) || 1, rx = x2 - (x2 - x1) / d * 12, ry = y2 - (y2 - y1) / d * 12;
+            sv('line', {x1: x1, y1: y1, x2: rx, y2: ry, stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-opacity': .7}, svg);
+            sv('line', {x1: x1, y1: y1, x2: rx, y2: ry, stroke: COUL[t.res], 'stroke-width': 2.4, 'stroke-opacity': .9, 'stroke-linecap': 'round', 'marker-end': 'url(#ce-fl' + (t.res === '+' ? 'p' : t.res === '=' ? 'e' : 'm') + ')'}, svg);
         });
         if (showMarks) list.forEach(function (t) {
             var m = sv('g', {'class': 'tir-mark', transform: 'translate(' + (t.x * PW) + ',' + (OY + t.y * PH) + ')'}, svg);
-            sv('circle', {r: 15, fill: COUL[t.res], stroke: '#fff', 'stroke-width': 3}, m);
-            sv('text', {'text-anchor': 'middle', y: 7, 'font-size': 20, 'font-weight': 900, fill: '#fff'}, m, LIB[t.res]);
-            if (t.susp) { sv('rect', {x: -27, y: 19, width: 54, height: 21, rx: 10, fill: 'rgba(0,0,0,.7)'}, m); sv('text', {x: 0, y: 34, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: '#fff'}, m, fmtS(t.susp)); }
+            sv('circle', {r: 11, fill: COUL[t.res], stroke: '#fff', 'stroke-width': 2.5}, m);
+            sv('text', {'text-anchor': 'middle', y: 6, 'font-size': 16, 'font-weight': 900, fill: '#fff'}, m, LIB[t.res]);
             sv('title', {}, m, 'Coup d\'envoi' + (t.player ? ' · ' + t.player : '') + ' · ' + LIB[t.res] + (t.susp ? ' · suspension ' + fmtS(t.susp) : ''));
             m.addEventListener('click', function (ev) { ev.stopPropagation(); if (EDIT) { pend = null; ouvrir({x: t.x, y: t.y, x1: t.x1, y1: t.y1}, ev); } });
         });
@@ -183,6 +182,7 @@
                 var td = el('td');
                 td.appendChild(el('b', null, l.length ? pct(nbPlus(l), l.length) + ' %' : '·'));
                 td.appendChild(el('small', null, l.length ? nbPlus(l) + ' / ' + l.length : ''));
+                var msz = moySusp(l); if (msz != null) { var sm = el('small', null, '⏱ ' + fmtS(msz)); sm.style.display = 'block'; sm.style.fontWeight = '700'; td.appendChild(sm); }
                 tr.appendChild(td);
             }
             bl.appendChild(tr);

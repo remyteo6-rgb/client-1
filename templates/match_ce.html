@@ -23,7 +23,7 @@
 
 <div class="card no-print tir-notes">
     <p class="subtitle">Le terrain est la moitié adverse, vue de face : leur ligne d'en-but en haut, les lignes tous les 10 m, 5 couloirs en largeur. Le % de chaque zone est la part de coups d'envoi « + ».
-        {% if editable %}Clique d'abord le point de départ du coup de pied, puis l'endroit où le ballon retombe (Échap pour annuler le départ) ; choisis ensuite le botteur et + / = / − : c'est enregistré tout de suite. Clique sur un point déjà posé pour le modifier ou le supprimer.{% endif %}</p>
+        {% if editable %}Clique d'abord le point de départ du coup de pied, puis l'endroit où le ballon retombe (Échap pour annuler le départ) ; choisis ensuite le botteur et + / = / − : c'est enregistré tout de suite. Pour modifier ou supprimer un coup d'envoi, coche « Voir les flèches » puis clique sur son point d'arrivée.{% endif %}</p>
     {% if xml_total %}<p class="subtitle">Pour contrôle, le XML contient {{ xml_total }} coup{{ 's' if xml_total > 1 else '' }} d'envoi UBB ; {{ ce|length }} saisi{{ 's' if ce|length > 1 else '' }} ici.</p>{% endif %}
 </div>
 <script>function preparePrint() { setTimeout(function () { window.print(); }, 100); }</script>
