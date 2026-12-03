@@ -3936,10 +3936,15 @@ def _ce_saisis(manual):
             else:  # anciens points : départ sur la ligne médiane, à gauche / au centre / à droite
                 x1, y1 = {"G": 0.25, "D": 0.75}.get(t.get("dep"), 0.5), 500 / 600
             x1, y1 = round(x1, 4), round(y1, 4)
+            try:  # temps de suspension du ballon, en secondes (saisi à la main : le XML n'a pas cette durée)
+                susp = float(str(t.get("susp")).replace(",", "."))
+                susp = round(susp, 1) if 0 < susp <= 20 else None
+            except (TypeError, ValueError):
+                susp = None
             out.append({"id": str(t.get("id") or "")[:24], "x": round(x, 4), "y": round(y, 4),
                         "col": min(TIRS_COULOIRS - 1, int(x * TIRS_COULOIRS)), "row": min(nl - 1, int(y * nl)),
                         "player": str(t.get("player") or "")[:60], "res": res,
-                        "x1": x1, "y1": y1})
+                        "x1": x1, "y1": y1, "susp": susp})
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
     return out

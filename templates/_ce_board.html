@@ -17,7 +17,7 @@
         <div class="sf-panel">
             <div class="sf-panel-head">RÉUSSITE DES BOTTEURS</div>
             <table class="stat-table zebra-table tch-perf tch-zone">
-                <thead><tr><th>Joueur</th><th>+</th><th>=</th><th>−</th><th>Total</th><th>% +</th></tr></thead>
+                <thead><tr><th>Joueur</th><th>+</th><th>=</th><th>−</th><th>Total</th><th>% +</th><th>Susp. moy.</th></tr></thead>
                 <tbody id="ce-botteurs"></tbody>
             </table>
             <p class="sfs-note" id="ce-botteurs-vide" style="padding:12px 16px;" hidden>Aucun coup d'envoi saisi pour l'instant.</p>
@@ -42,6 +42,9 @@
             <input id="ce-pop-player" list="ce-joueurs" type="text" maxlength="60" placeholder="Choisis ou tape un nom" autocomplete="off">
             <datalist id="ce-joueurs">{% for j in joueurs %}<option value="{{ j.nom }}">{{ j.numero }}</option>{% endfor %}</datalist>
         </label>
+        <label class="tir-pop-row">Suspension (s)
+            <input id="ce-pop-susp" type="number" min="0" max="20" step="0.1" inputmode="decimal" placeholder="ex. 4,2" style="width:90px">
+        </label>
         <div class="tir-pop-row">
             <button type="button" class="tir-btn tir-ok" data-res="+">+</button>
             <button type="button" class="tir-btn tir-eq" data-res="=">=</button>
@@ -65,6 +68,8 @@
     function nomCe(t) { return t.player || 'Botteur non précisé'; }
     function vis() { return fPlayer ? ce.filter(function (t) { return nomCe(t) === fPlayer; }) : ce; }
     function nbPlus(l) { return l.filter(function (t) { return t.res === '+'; }).length; }
+    function moySusp(l) { var v = l.filter(function (t) { return t.susp; }).map(function (t) { return t.susp; }); return v.length ? v.reduce(function (s, x) { return s + x; }, 0) / v.length : null; }
+    function fmtS(s) { return s == null ? '·' : s.toFixed(1).replace('.', ',') + ' s'; }
     function pct(ok, n) { return n ? Math.round(100 * ok / n) : null; }
     function bordeaux(p) { var a = [240, 213, 221], b = [83, 13, 52]; return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * p / 100); }).join(',') + ')'; }
     function teinte(p) { return 'hsl(' + Math.round(p * 1.2) + ',' + (p < 50 ? 60 : 50) + '%,' + (p < 50 ? 80 : 70) + '%)'; }
@@ -133,7 +138,8 @@
             var m = sv('g', {'class': 'tir-mark', transform: 'translate(' + (t.x * PW) + ',' + (OY + t.y * PH) + ')'}, svg);
             sv('circle', {r: 15, fill: COUL[t.res], stroke: '#fff', 'stroke-width': 3}, m);
             sv('text', {'text-anchor': 'middle', y: 7, 'font-size': 20, 'font-weight': 900, fill: '#fff'}, m, LIB[t.res]);
-            sv('title', {}, m, 'Coup d\'envoi' + (t.player ? ' · ' + t.player : '') + ' · ' + LIB[t.res]);
+            if (t.susp) { sv('rect', {x: -27, y: 19, width: 54, height: 21, rx: 10, fill: 'rgba(0,0,0,.7)'}, m); sv('text', {x: 0, y: 34, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: '#fff'}, m, fmtS(t.susp)); }
+            sv('title', {}, m, 'Coup d\'envoi' + (t.player ? ' · ' + t.player : '') + ' · ' + LIB[t.res] + (t.susp ? ' · suspension ' + fmtS(t.susp) : ''));
             m.addEventListener('click', function (ev) { ev.stopPropagation(); if (EDIT) { pend = null; ouvrir({x: t.x, y: t.y, x1: t.x1, y1: t.y1}, ev); } });
         });
     }
@@ -152,7 +158,8 @@
         var tot = list.length, ok = nbPlus(list);
         [['Coups d\'envoi', tot ? String(tot) : '·'], ['% « + »', tot ? pct(ok, tot) + ' %' : '·'],
          ['« = »', tot ? String(list.filter(function (t) { return t.res === '='; }).length) : '·'],
-         ['« − »', tot ? String(list.filter(function (t) { return t.res === '-'; }).length) : '·']].forEach(function (kv) {
+         ['« − »', tot ? String(list.filter(function (t) { return t.res === '-'; }).length) : '·'],
+         ['Suspension moy.', fmtS(moySusp(list))]].forEach(function (kv) {
             var d = el('div', 'tir-kpi'); d.appendChild(el('strong', null, kv[1])); d.appendChild(el('span', null, kv[0])); kp.appendChild(d);
         });
         var by = {};
@@ -162,7 +169,7 @@
         names.forEach(function (n) {
             var l = by[n], tr = el('tr');
             var p = nbPlus(l), e = l.filter(function (t) { return t.res === '='; }).length, m = l.filter(function (t) { return t.res === '-'; }).length;
-            [n, p || '·', e || '·', m || '·', l.length, pct(p, l.length) + ' %'].forEach(function (v, i) {
+            [n, p || '·', e || '·', m || '·', l.length, pct(p, l.length) + ' %', fmtS(moySusp(l))].forEach(function (v, i) {
                 var td = el('td', null, v); if (i === 5) { td.style.fontWeight = '800'; } tr.appendChild(td);
             });
             tb.appendChild(tr);
@@ -202,6 +209,10 @@
             tg.onclick = function () { t.res = SUIV[t.res]; save(); render(); listePop(); };
             line.appendChild(tg);
             line.appendChild(el('span', null, t.player || ''));
+            var si = el('input'); si.type = 'number'; si.min = 0; si.max = 20; si.step = 0.1; si.placeholder = 's'; si.title = 'Suspension (secondes)'; si.style.width = '64px';
+            si.value = t.susp || '';
+            si.onchange = function () { var v = parseFloat(String(si.value).replace(',', '.')); t.susp = (v > 0 && v <= 20) ? Math.round(v * 10) / 10 : null; save(); render(); };
+            line.appendChild(si);
             var del = el('button', 'tir-link tir-del', 'supprimer'); del.type = 'button';
             del.onclick = function () { ce = ce.filter(function (x) { return x !== t; }); save(); render(); listePop(); };
             line.appendChild(del); box.appendChild(line);
@@ -232,7 +243,8 @@
     pop.querySelectorAll('[data-res]').forEach(function (b) {
         b.addEventListener('click', function () {
             lastPlayer = document.getElementById('ce-pop-player').value;
-            ce.push({id: uid(), x: cur.x, y: cur.y, row: cur.row, col: cur.col, player: lastPlayer, res: b.dataset.res, x1: cur.x1, y1: cur.y1});
+            ce.push({id: uid(), x: cur.x, y: cur.y, row: cur.row, col: cur.col, player: lastPlayer, res: b.dataset.res, x1: cur.x1, y1: cur.y1, susp: parseFloat(String(document.getElementById('ce-pop-susp').value).replace(',', '.')) || null});
+            document.getElementById('ce-pop-susp').value = '';
             pend = null;
             save(); render(); listePop();
         });
