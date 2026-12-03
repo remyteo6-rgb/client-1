@@ -155,9 +155,9 @@
         majFiltre();
         var kp = document.getElementById('ce-kpis'); kp.innerHTML = '';
         var tot = list.length, ok = nbPlus(list);
-        [['Coups d\'envoi', tot ? String(tot) : '·'], ['% « + »', tot ? pct(ok, tot) + ' %' : '·'],
-         ['« = »', tot ? String(list.filter(function (t) { return t.res === '='; }).length) : '·'],
-         ['« − »', tot ? String(list.filter(function (t) { return t.res === '-'; }).length) : '·'],
+        var ne = list.filter(function (t) { return t.res === '='; }).length, nm = list.filter(function (t) { return t.res === '-'; }).length;
+        function cp(n) { return tot ? n + ' · ' + pct(n, tot) + ' %' : '·'; }
+        [['Coups d\'envoi', tot ? String(tot) : '·'], ['« + »', cp(ok)], ['« = »', cp(ne)], ['« − »', cp(nm)],
          ['Suspension moy.', fmtS(moySusp(list))]].forEach(function (kv) {
             var d = el('div', 'tir-kpi'); d.appendChild(el('strong', null, kv[1])); d.appendChild(el('span', null, kv[0])); kp.appendChild(d);
         });
