@@ -4278,3 +4278,9 @@ input[type=number].pf-in{max-width:90px}
 .pf-eval-meta{text-align:right;font-size:14px;color:#555;margin-top:-6px;margin-bottom:6px}
 .pf-in.zg-heading-title,.pf-in.zg-heading-sub{width:min(560px,60vw);background:#fff;font-size:18px;text-transform:none;letter-spacing:0}
 .pf-head .pf-in{background:#fff}
+
+.pf-panel{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 20px 14px;padding:8px 12px;background:#f3e7ed;border-radius:8px;font-size:14px}
+.pf-panel .pf-in{width:200px}
+.pf-panel-add{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+.pf-panel-add .pf-in{width:190px}.pf-panel .pf-add{margin:0}
+.pf-in.report-title{width:220px;font-size:22px}

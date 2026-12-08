@@ -38,6 +38,8 @@
 (function () {
     var PLAN = {{ plan|tojson }};
     var SLUG = {{ slug|tojson }};
+    var MODELES = {{ modeles|tojson }};
+    var TYPE_LIB = {cadre: 'Liste de blocs', objectifs: 'Objectifs + niveaux', semaine: 'Semaine type', routine: 'Routine', evaluation: 'Fiche d\'évaluation'};
     var CAN_EDIT = {{ 'true' if peut_modifier else 'false' }};
     var SAVE_URL = {{ url_for('season_formation_save', slug=slug)|tojson }};
     var CSRF = {{ (csrf_token() if csrf_token is defined else '')|tojson }};
@@ -104,11 +106,12 @@
         var w = el('div', 'pf-headwrap');
         var h = el('div', 'report-head');
         var img = el('img', 'report-head-crest'); img.src = {{ url_for('static', filename='logo.png')|tojson }}; img.alt = ''; h.appendChild(img);
-        h.appendChild(el('span', 'report-title', 'FORMATION'));
+        h.appendChild(PLAN.libelle || EDIT ? txt(PLAN, 'libelle', {tag: 'span', cls: 'report-title', ph: 'FORMATION'}) : el('span', 'report-title', 'FORMATION'));
         var z = el('span', 'zg-heading');
         var t = txt(s, 'titre', {cls: 'zg-heading-title', ph: 'Titre'}), k = txt(s, 'kicker', {cls: 'zg-heading-sub', ph: 'Surtitre'});
         z.appendChild(t); z.appendChild(k); h.appendChild(z); w.appendChild(h);
-        if ('sous_titre' in s) w.appendChild(txt(s, 'sous_titre', {cls: 'pf-sub', tag: 'p', ph: 'Sous-titre'}));
+        if (EDIT && !('sous_titre' in s)) s.sous_titre = '';
+        if ('sous_titre' in s) w.appendChild(txt(s, 'sous_titre', {cls: 'pf-sub', tag: 'p', ph: 'Sous-titre (facultatif)'}));
         return w;
     }
     function nbfmt(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
@@ -313,6 +316,28 @@
         return w;
     }
 
+    function panneau(s) {
+        var p = el('div', 'pf-panel no-print');
+        p.appendChild(el('strong', null, 'Onglet :'));
+        p.appendChild(txt(s, 'onglet', {ph: 'Nom de l\'onglet'}));
+        p.appendChild(el('label', null, 'En-tête :')); p.appendChild(txt(PLAN, 'libelle', {ph: 'FORMATION'}));
+        var c = ctl(PLAN.sections, cur);
+        if (c) {
+            // le bouton ✕ supprime l'onglet : on garde au moins un onglet, et on se replace sur un onglet valide
+            Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) {
+                b.addEventListener('click', function () { if (b.textContent === '↑') cur--; else if (b.textContent === '↓') cur++; else cur = Math.max(0, Math.min(cur, PLAN.sections.length - 2)); }, true);
+            });
+            if (PLAN.sections.length > 1) p.appendChild(c);
+        }
+        var sl = el('select', 'pf-in'); Object.keys(MODELES).forEach(function (k) { var o = el('option', null, TYPE_LIB[k]); o.value = k; sl.appendChild(o); });
+        var ad = el('button', 'pf-add', '+ Ajouter un onglet'); ad.type = 'button';
+        ad.addEventListener('click', function () {
+            var n = JSON.parse(JSON.stringify(MODELES[sl.value])); n.id = 's' + Date.now().toString(36);
+            PLAN.sections.push(n); cur = PLAN.sections.length - 1; touch(); render();
+        });
+        p.appendChild(el('span', 'pf-panel-add', null, [sl, ad]));
+        return p;
+    }
     var RENDU = {cadre: rCadre, objectifs: rObjectifs, semaine: rSemaine, routine: rRoutine, evaluation: rEvaluation};
 
     function majBarre() {
@@ -348,6 +373,7 @@
         var s = PLAN.sections[cur];
         var body = el('div', 'pf-body pf-t-' + s.type);
         if (EDIT) body.appendChild(el('p', 'pf-edit-hint no-print', 'Mode modification : change les textes et les valeurs directement, puis clique sur « Enregistrer ». Les boutons ↑ ↓ ✕ réordonnent ou suppriment une ligne.'));
+        if (EDIT) body.appendChild(panneau(s));
         body.appendChild(RENDU[s.type](s));
         root.appendChild(body);
     }

@@ -195,3 +195,29 @@ def valider(data):
         if not isinstance(s, dict) or s.get("type") not in ("cadre", "objectifs", "semaine", "routine", "evaluation"):
             return False
     return True
+
+
+# Gabarits vides pour « + Ajouter un onglet » (un par type de page).
+MODELES = {
+    "cadre": {"type": "cadre", "onglet": "Nouvel onglet", "kicker": "POSTE", "titre": "NOUVELLE PAGE",
+              "blocs": [{"titre": "Titre du bloc", "items": ["Première ligne"]}]},
+    "objectifs": {"type": "objectifs", "onglet": "Nouveaux objectifs", "kicker": "POSTE · OBJECTIFS", "titre": "NOUVEAUX OBJECTIFS",
+                  "sous_titre": "", "en_tetes": ["Compétence", "Actuel", "Cible"],
+                  "lignes": [{"nom": "", "espoir": "", "cible": ""}], "niveaux_titre": "NIVEAUX DE PROGRESSION",
+                  "niveaux": [{"seuil": "< 50", "titre": "1. Niveau", "desc": ""}], "note": ""},
+    "semaine": {"type": "semaine", "onglet": "Nouvelle semaine", "kicker": "POSTE · PLANIFICATION", "titre": "SEMAINE",
+                "sous_titre": "", "jours": [{"jour": "LUN", "repere": "J-5", "valeur": "40", "frappes": 40, "type": "routine", "gras": "", "desc": ""}],
+                "note_barres": "", "cycle_titre": "CYCLE", "cycle": [{"sem": "Semaines 1–2", "titre": "Phase", "desc": ""}],
+                "regles_titre": "RÈGLES DE CHARGE", "regles": [{"titre": "", "desc": ""}]},
+    "routine": {"type": "routine", "onglet": "Nouvelle routine", "kicker": "POSTE · ROUTINE", "titre": "NOUVELLE ROUTINE",
+                "pastilles": ["25 min"], "etapes": [{"titre": "Étape", "duree": 5, "desc": ""}],
+                "bloc_titre": "BLOC TECHNIQUE DU JOUR", "bloc_en_tetes": ["Jour", "Bloc technique", "Consigne clé"],
+                "blocs": [{"jour": "Lundi", "bloc": "", "consigne": "", "veille": False}], "pieds": [{"titre": "", "desc": ""}]},
+    "evaluation": {"type": "evaluation", "onglet": "Nouvelle fiche", "kicker": "BATTERIE DE TESTS", "titre": "FICHE D'ÉVALUATION",
+                   "duree": "", "cadre_test": "", "champs": ["Joueur", "Date"],
+                   "en_tetes": ["Test", "Mesure", "Résultat", "Barème", "Points"],
+                   "tests": [{"test": "T1", "mesure": "", "resultat": "__", "bareme": "", "points": 100}],
+                   "t1_titre": "DÉTAIL", "t1": [{"dist": "", "axe": "", "tirs": 4}], "t1_note": "",
+                   "calcul_titre": "Calcul des points.", "calcul": "", "score_titre": "Score composite",
+                   "pied": ["Point fort", "Point à travailler"]},
+}

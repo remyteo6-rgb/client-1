@@ -7094,7 +7094,7 @@ def season_formation():
     slug = request.args.get("p") or formation.SLUG_DEFAUT
     if slug not in plans:
         slug = formation.SLUG_DEFAUT
-    return render_template("season_formation.html", plans=plans, slug=slug, plan=plans[slug]["data"],
+    return render_template("season_formation.html", modeles=formation.MODELES, plans=plans, slug=slug, plan=plans[slug]["data"],
                            peut_modifier=bool(session.get("is_admin")), **ctx)
 
 
