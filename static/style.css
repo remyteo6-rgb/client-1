@@ -4144,29 +4144,16 @@ span.pres-crest-ini { font-size: 5rem; }
 .pf-new summary{cursor:pointer;color:#530d34;font-size:14px;padding:4px 10px}
 .pf-new form{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .pf-new input{padding:6px 10px;border:1px solid #d9c9d1;border-radius:6px}
-.pf-board{background:#fff;border:1px solid #e3d8de;border-radius:12px;overflow:hidden;margin-bottom:14px;font-family:Oswald,'Barlow Condensed',Arial,sans-serif}
 .pf-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 14px;background:#f3e7ed;border-bottom:1px solid #e3d8de}
 .pf-tabs button{border:0;background:transparent;padding:6px 14px;border-radius:16px;font:600 15px Oswald,Arial,sans-serif;letter-spacing:.03em;color:#530d34;cursor:pointer}
 .pf-tabs button.on{background:#530d34;color:#fff}
 .pf-body{padding:0 0 22px;color:#2a1712}
-.pf-body>div>*:not(.pf-head){margin-left:22px;margin-right:22px}
-.pf-head{background:#530d34;color:#fff;padding:22px 22px 18px;margin:0 0 18px!important}
-.pf-head-light .pf-title{color:#2a1712}
-.pf-head-light{background:#fff;color:#2a1712;border-bottom:4px solid #530d34;margin-bottom:14px!important;padding-bottom:12px}
-.pf-kicker{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:#e9c3d4;margin-bottom:4px}
-.pf-head-light .pf-kicker{color:#7a1b46}
-.pf-title{color:#fff;margin:0;font-size:44px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase}
-.pf-sub{margin:6px 0 0;font:400 16px Inter,Arial,sans-serif;color:#f1dce6}
 .pf-h2{margin:26px 22px 10px;font-size:26px;letter-spacing:.03em;text-transform:uppercase;color:#530d34}
 .pf-note{font:400 14px Inter,Arial,sans-serif;color:#6a6a6a;margin-top:8px;margin-bottom:0}
-.pf-body,.pf-body p,.pf-body li,.pf-body span,.pf-body div{font-family:Inter,Arial,sans-serif}
-.pf-body .pf-title,.pf-body .pf-h2,.pf-body .pf-kicker,.pf-body .pf-day-name,.pf-body .pf-day-val,.pf-body .pf-stair-n,.pf-body .pf-cy-t,.pf-body .pf-step-t,.pf-body .pf-step-n,.pf-body .pf-score-v,.pf-body .pf-obj-cib,.pf-body .pf-card-head{font-family:Oswald,'Barlow Condensed',Arial,sans-serif}
 /* champs d'édition */
 .pf-in{width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid #d9c9d1;border-radius:6px;background:#fffdfb;color:#2a1712;font:400 14px Inter,Arial,sans-serif}
 textarea.pf-in{resize:vertical;min-height:34px}
 input[type=number].pf-in{max-width:90px}
-.pf-title.pf-in{font:600 26px Oswald,Arial,sans-serif}
-.pf-head .pf-in{background:#fff}
 .pf-edit-hint{margin:12px 22px 14px;padding:8px 12px;background:#fff4dc;border:1px solid #ecd08a;border-radius:8px;font-size:13.5px;color:#6b4e00}
 .pf-ctl{display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle}
 .pf-ctl button{border:1px solid #d9c9d1;background:#fff;color:#530d34;border-radius:5px;width:24px;height:24px;line-height:1;cursor:pointer;font-size:13px}
@@ -4256,7 +4243,6 @@ input[type=number].pf-in{max-width:90px}
 .pf-foot strong{display:block;font-size:16px}
 .pf-foot div{color:#555;font-size:14px}
 /* évaluation */
-.pf-eval-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
 .pf-eval-meta{text-align:right;font-size:14px;color:#555}
 .pf-champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px;margin-bottom:16px;margin-top:6px}
 .pf-champ{border-bottom:1px solid #b98aa0;padding-bottom:22px;color:#6a6a6a;font-size:14px}
@@ -4279,3 +4265,16 @@ input[type=number].pf-in{max-width:90px}
 .pf-reset{margin:0 0 20px}
 @media print{.pf-board{border:0}.pf-body .pf-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pf-bar,.pf-stair,.pf-cy,.pf-tab-head,.pf-score,.pf-tl-seg,.pf-pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .pf-in.pf-h2{width:calc(100% - 44px)}
+
+/* DA du site : en-tête blason + titre (comme « Attendus par poste »), fond transparent du report-board */
+.pf-board{margin-bottom:14px}
+.pf-tabs{background:transparent;border-bottom:0;padding:12px 20px 4px}
+.pf-tabs button{background:#f3e7ed;font-size:15px}
+.pf-tabs button.on{background:#530d34;color:#fff}
+.pf-body{padding:0 0 22px}
+.pf-body>div>*:not(.pf-headwrap){margin-left:20px;margin-right:20px}
+.pf-headwrap{margin:0!important}
+.pf-sub{margin:0 20px 12px;padding:0;color:#6a6a6a;font-size:15px}
+.pf-eval-meta{text-align:right;font-size:14px;color:#555;margin-top:-6px;margin-bottom:6px}
+.pf-in.zg-heading-title,.pf-in.zg-heading-sub{width:min(560px,60vw);background:#fff;font-size:18px;text-transform:none;letter-spacing:0}
+.pf-head .pf-in{background:#fff}

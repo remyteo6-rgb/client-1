@@ -25,7 +25,7 @@
     {% endif %}
 </div>
 
-<div class="pf-board" id="pf-root"><p class="pf-load">Chargement…</p></div>
+<div class="report-board board-free pf-board" id="pf-root"><p class="pf-load">Chargement…</p></div>
 
 {% if peut_modifier %}
 <form method="post" action="{{ url_for('season_formation_reset', slug=slug) }}" class="pf-reset no-print"
@@ -101,11 +101,15 @@
     }
     function titre(obj, key, tag) { return txt(obj, key, {tag: tag || 'h2', cls: 'pf-h2'}); }
     function head(s) {
-        var h = el('div', 'pf-head');
-        h.appendChild(txt(s, 'kicker', {cls: 'pf-kicker', tag: 'div', ph: 'Surtitre'}));
-        h.appendChild(txt(s, 'titre', {cls: 'pf-title', tag: 'h2', ph: 'Titre'}));
-        if ('sous_titre' in s) h.appendChild(txt(s, 'sous_titre', {cls: 'pf-sub', tag: 'p', ph: 'Sous-titre'}));
-        return h;
+        var w = el('div', 'pf-headwrap');
+        var h = el('div', 'report-head');
+        var img = el('img', 'report-head-crest'); img.src = {{ url_for('static', filename='logo.png')|tojson }}; img.alt = ''; h.appendChild(img);
+        h.appendChild(el('span', 'report-title', 'FORMATION'));
+        var z = el('span', 'zg-heading');
+        var t = txt(s, 'titre', {cls: 'zg-heading-title', ph: 'Titre'}), k = txt(s, 'kicker', {cls: 'zg-heading-sub', ph: 'Surtitre'});
+        z.appendChild(t); z.appendChild(k); h.appendChild(z); w.appendChild(h);
+        if ('sous_titre' in s) w.appendChild(txt(s, 'sous_titre', {cls: 'pf-sub', tag: 'p', ph: 'Sous-titre'}));
+        return w;
     }
     function nbfmt(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
 
@@ -259,11 +263,8 @@
     // ---------- Évaluation ----------
     function rEvaluation(s) {
         var w = el('div', 'pf-eval');
-        var h = el('div', 'pf-head pf-head-light');
-        h.appendChild(txt(s, 'kicker', {cls: 'pf-kicker', tag: 'div'}));
-        var l = el('div', 'pf-eval-top'); l.appendChild(txt(s, 'titre', {cls: 'pf-title', tag: 'h2'}));
-        l.appendChild(el('div', 'pf-eval-meta', null, [txt(s, 'duree', {tag: 'div'}), txt(s, 'cadre_test', {tag: 'div'})]));
-        h.appendChild(l); w.appendChild(h);
+        w.appendChild(head(s));
+        w.appendChild(el('div', 'pf-eval-meta', null, [txt(s, 'duree', {tag: 'div'}), txt(s, 'cadre_test', {tag: 'div'})]));
         var ch = el('div', 'pf-champs');
         s.champs.forEach(function (c, i) {
             var holder = {get v() { return s.champs[i]; }, set v(x) { s.champs[i] = x; }};
@@ -336,7 +337,7 @@
     function render() {
         majBarre();
         root.innerHTML = '';
-        root.className = 'pf-board' + (EDIT ? ' is-edit' : '');
+        root.className = 'report-board board-free pf-board' + (EDIT ? ' is-edit' : '');
         var nav = el('div', 'pf-tabs no-print');
         PLAN.sections.forEach(function (s, i) {
             var b = el('button', i === cur ? 'on' : '', s.onglet || s.titre); b.type = 'button';
