@@ -13,6 +13,40 @@
 {% include "_season_select.html" %}
 {% if review %}
 {% include "_review_board.html" %}
+{% if evo_svg %}
+<div class="report-board">
+    <div class="report-head">
+        <img class="report-head-crest" src="{{ url_for('static', filename='logo.png') }}" alt="">
+        <span class="report-title">Déroulé moyen</span>
+        <span class="zg-heading"><span class="zg-heading-title">Évolution du score</span>
+            <span class="zg-heading-sub">Moyenne sur {{ evo.n }} match{{ 's' if evo.n != 1 else '' }} · mi-temps à 40'</span></span>
+    </div>
+    <div class="tir-kpis evo-kpis">
+        <div class="tir-kpi"><strong>{{ '%g'|format(evo.own)|replace('.', ',') }} – {{ '%g'|format(evo.adverse)|replace('.', ',') }}</strong><span>Score moyen final</span></div>
+        <div class="tir-kpi"><strong>{{ (evo.premier_own|string|replace('.', ',') ~ "'") if evo.premier_own is not none else '—' }} / {{ (evo.premier_adv|string|replace('.', ',') ~ "'") if evo.premier_adv is not none else '—' }}</strong><span>1er score : nous / adversaire</span></div>
+        <div class="tir-kpi"><strong>{{ ('%+.1f'|format(evo.ecart_mt))|replace('.', ',') if evo.ecart_mt is not none else '—' }}</strong><span>Écart moyen à la mi-temps</span></div>
+        <div class="tir-kpi"><strong>{{ evo.menes }} / {{ evo.nb_mt }}</strong><span>Matchs où on mène à la pause</span></div>
+        <div class="tir-kpi"><strong>{{ evo.gagnes_menes }} / {{ evo.menes }}</strong><span>Gagnés quand on mène à la pause</span></div>
+        <div class="tir-kpi"><strong>{{ evo.remontes }} / {{ evo.menes_contre }}</strong><span>Gagnés après avoir été menés</span></div>
+    </div>
+    <div class="slide-chart">
+        {{ evo_svg | safe }}
+        <p class="slide-legend"><b>Trait épais</b> : score moyen cumulé · <b>traits pâles</b> : chaque match · mi-temps retirée de l'axe</p>
+    </div>
+</div>
+<div class="report-board">
+    <div class="report-head">
+        <img class="report-head-crest" src="{{ url_for('static', filename='logo.png') }}" alt="">
+        <span class="report-title">Par tranche</span>
+        <span class="zg-heading"><span class="zg-heading-title">Points par tranche de 10 minutes</span>
+            <span class="zg-heading-sub">Moyenne par match · écart = marqués − encaissés</span></span>
+    </div>
+    <div class="slide-chart">
+        {{ evo_tr_svg | safe }}
+        <p class="slide-legend"><span style="color:#7b1b46">■</span> UBB · <span style="color:#6b7a8f">■</span> adversaire</p>
+    </div>
+</div>
+{% endif %}
 {% else %}
 <div class="card empty-state"><p>Aucun match sélectionné avec la convention de tagging du rapport.</p></div>
 {% endif %}

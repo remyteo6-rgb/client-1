@@ -46,6 +46,7 @@ from parser import (
     composition_ordered_names, _composition_name_score, _name_key,
     player_row_order,
     compute_momentum, render_momentum_svg, compute_score_timeline, render_score_timeline_svg,
+    compute_season_score_evolution, render_season_score_svg, render_season_tranches_svg,
     compute_melees_page,
     compute_zone_gold_log, compute_new_convention_tries, compute_new_convention_score,
     compute_new_convention_overview, compute_csc, compute_bilan_attaque, gold_points_par_entree_matchs,
@@ -7464,7 +7465,17 @@ def season_review():
             review["ball_in_play"] = _mmss(sum(durs) / len(durs)) if durs else None
     else:
         score = None
+    evo = evo_svg = evo_tr_svg = None
+    try:
+        tls = [compute_score_timeline(p["m"]["instances"]) for p in per]
+        finals = [(p["own_points"], p["adv_points"]) if p["own_points"] is not None and p["adv_points"] is not None else None for p in per]
+        evo = compute_season_score_evolution(tls, finals)
+        if evo:
+            evo_svg, evo_tr_svg = render_season_score_svg(evo), render_season_tranches_svg(evo)
+    except Exception:
+        evo = evo_svg = evo_tr_svg = None
     return render_template("season_review.html", review=review, score=score, hide_adverse_crest=True,
+                           evo=evo, evo_svg=evo_svg, evo_tr_svg=evo_tr_svg,
                            crest_next=url_for("season_review"), **ctx)
 
 

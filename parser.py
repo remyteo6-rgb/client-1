@@ -1184,6 +1184,151 @@ def compute_score_timeline(instances):
             "own": score["own"], "adverse": score["adverse"]}
 
 
+def _fr1(v):
+    """Nombre à une décimale, virgule française, sans « ,0 » inutile."""
+    t = f"{v:.1f}".replace("-0.0", "0.0")
+    return (t[:-2] if t.endswith(".0") else t).replace(".", ",")
+
+
+def compute_season_score_evolution(timelines, finals=None):
+    """Déroulé moyen des matchs : à partir des compute_score_timeline de chaque match (None ignoré),
+    score moyen cumulé à chaque minute de jeu (UBB / adversaire), points marqués et encaissés par tranche de
+    10 minutes, et quelques repères (premier score, écart à la mi-temps, matchs menés / remontés).
+    `finals` : [(points UBB, points adverse) ou None] dans le même ordre, pour les résultats (score corrigé à la main
+    prioritaire) ; à défaut le score déduit des actions codées."""
+    lignes = []
+    for i, tl in enumerate(timelines):
+        if not tl:
+            continue
+        fin = (finals[i] if finals and i < len(finals) else None) or (tl["own"], tl["adverse"])
+        if fin[0] is None or fin[1] is None:
+            fin = (tl["own"], tl["adverse"])
+        lignes.append((tl, fin))
+    if not lignes:
+        return None
+    n = len(lignes)
+    horizon = 80  # les actions après la 80e (arrêts de jeu) sont ramenées à la 80e minute
+
+    def score_a(tl, side, m):
+        v = 0
+        for e in tl["events"]:
+            if min(e["minute"], horizon) <= m:
+                v = e[side]
+            else:
+                break
+        return v
+
+    minutes = list(range(0, horizon + 1))
+    moy = {"own": [], "adverse": []}
+    matchs = {"own": [], "adverse": []}
+    for side in ("own", "adverse"):
+        matchs[side] = [[score_a(tl, side, m) for m in minutes] for tl, _ in lignes]
+        moy[side] = [round(sum(c[k] for c in matchs[side]) / n, 2) for k in range(len(minutes))]
+    # tranches de 10 minutes : points marqués / encaissés par match (moyenne)
+    nb_tr = horizon // 10
+    tranches = []
+    for t in range(nb_tr):
+        a, b = t * 10, (t + 1) * 10
+        dernier = t == nb_tr - 1
+        po = pa = 0
+        for tl, _ in lignes:
+            for e in tl["events"]:
+                if a <= e["minute"] < b or (dernier and e["minute"] >= b):
+                    if e["side"] == "own":
+                        po += e["points"]
+                    else:
+                        pa += e["points"]
+        tranches.append({"de": a, "a": b, "own": round(po / n, 2), "adverse": round(pa / n, 2), "ecart": round((po - pa) / n, 2)})
+    # repères
+    prem_o = [next((e["minute"] for e in tl["events"] if e["side"] == "own"), None) for tl, _ in lignes]
+    prem_a = [next((e["minute"] for e in tl["events"] if e["side"] == "adverse"), None) for tl, _ in lignes]
+    moyenne = lambda v: round(sum(v) / len(v), 1) if v else None
+    ecarts_mt, menes, gagnes_menes, perdus_menes, remontes, nb_mt = [], 0, 0, 0, 0, 0
+    for tl, (fo, fa) in lignes:
+        mt = tl.get("mi_temps")
+        if mt is None:
+            continue
+        nb_mt += 1
+        so, sa = score_a(tl, "own", mt), score_a(tl, "adverse", mt)
+        ecarts_mt.append(so - sa)
+        if so > sa:
+            menes += 1
+            gagnes_menes += 1 if fo > fa else 0
+        elif so < sa:
+            perdus_menes += 1
+            remontes += 1 if fo > fa else 0
+    victoires = sum(1 for _, (fo, fa) in lignes if fo > fa)
+    return {"n": n, "minutes": minutes, "horizon": horizon, "moy": moy, "matchs": matchs, "tranches": tranches,
+            "premier_own": moyenne([x for x in prem_o if x is not None]), "premier_adv": moyenne([x for x in prem_a if x is not None]),
+            "ecart_mt": moyenne(ecarts_mt), "nb_mt": nb_mt, "menes": menes, "gagnes_menes": gagnes_menes,
+            "menes_contre": perdus_menes, "remontes": remontes, "victoires": victoires,
+            "own": round(moy["own"][-1], 1), "adverse": round(moy["adverse"][-1], 1)}
+
+
+def render_season_score_svg(r):
+    """Courbes du score moyen cumulé UBB / adversaire (courbes de chaque match en fond, très pâles)."""
+    W, H, L, R, T, B = 1000, 400, 46, 28, 34, 42
+    dur = r["horizon"]
+    vmax = max(max(max(c) for c in r["matchs"]["own"]), max(max(c) for c in r["matchs"]["adverse"]), 10)
+    ymax = int(math.ceil(vmax / 5.0) * 5)
+    X = lambda m: L + (W - L - R) * m / dur
+    Y = lambda v: T + (H - T - B) * (1 - v / float(ymax))
+    parts = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Score moyen au fil du match" '
+             f'style="max-width:100%;height:auto;font-family:\'Barlow Condensed\',sans-serif">']
+    for v in range(0, ymax + 1, 5 if ymax <= 40 else 10):
+        parts.append(f'<line x1="{L}" x2="{W-R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#e8d9d1"/>'
+                     f'<text x="{L-8}" y="{Y(v)+4:.1f}" text-anchor="end" font-size="12" fill="#7a6a63">{v}</text>')
+    for m in range(0, dur + 1, 10):
+        parts.append(f'<text x="{X(m):.1f}" y="{H-18}" text-anchor="middle" font-size="12" fill="#7a6a63">{m}\'</text>')
+    x = X(40)
+    parts.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{T-6}" y2="{H-B}" stroke="#a5305f" stroke-dasharray="5 4"/>'
+                 f'<text x="{x:.1f}" y="{T-12}" text-anchor="middle" font-size="12" font-weight="700" fill="#a5305f">MI-TEMPS</text>')
+    mins = r["minutes"]
+    for side, col in (("adverse", "#6b7a8f"), ("own", "#7b1b46")):
+        for c in r["matchs"][side]:
+            pts = " ".join(f"{X(m):.1f},{Y(v):.1f}" for m, v in zip(mins, c))
+            parts.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-opacity=".16" stroke-width="2" stroke-linejoin="round"/>')
+    for side, col, w in (("adverse", "#6b7a8f", 4), ("own", "#7b1b46", 5)):
+        pts = " ".join(f"{X(m):.1f},{Y(v):.1f}" for m, v in zip(mins, r["moy"][side]))
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linejoin="round" stroke-linecap="round"/>')
+    fo, fa = r["own"], r["adverse"]
+    parts.append(f'<text x="{W-R}" y="{Y(fo)-14:.1f}" text-anchor="end" font-size="20" font-weight="800" fill="#7b1b46">UBB {_fr1(fo)}</text>')
+    dy = Y(fa) + (24 if abs(Y(fa) - Y(fo)) < 26 else -14)
+    parts.append(f'<text x="{W-R}" y="{dy:.1f}" text-anchor="end" font-size="20" font-weight="800" fill="#6b7a8f">Adversaires {_fr1(fa)}</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def render_season_tranches_svg(r):
+    """Points marqués / encaissés par tranche de 10 minutes (moyenne par match) et écart moyen."""
+    W, H, L, R, T, B = 1000, 340, 46, 28, 24, 66
+    tr = r["tranches"]
+    vmax = max([max(t["own"], t["adverse"]) for t in tr] + [3])
+    ymax = int(math.ceil(vmax / 2.0) * 2)
+    Y = lambda v: T + (H - T - B) * (1 - v / float(ymax))
+    cw = (W - L - R) / len(tr)
+    parts = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Points par tranche de 10 minutes" '
+             f'style="max-width:100%;height:auto;font-family:\'Barlow Condensed\',sans-serif">']
+    for v in range(0, ymax + 1, 2 if ymax <= 12 else 5):
+        parts.append(f'<line x1="{L}" x2="{W-R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#e8d9d1"/>'
+                     f'<text x="{L-8}" y="{Y(v)+4:.1f}" text-anchor="end" font-size="12" fill="#7a6a63">{v}</text>')
+    bw = cw * 0.3
+    for i, t in enumerate(tr):
+        cx = L + cw * (i + 0.5)
+        for dx, key, col in ((-bw - 2, "own", "#7b1b46"), (2, "adverse", "#6b7a8f")):
+            y = Y(t[key])
+            parts.append(f'<rect x="{cx+dx:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{max(0, Y(0)-y):.1f}" rx="3" fill="{col}"/>'
+                         f'<text x="{cx+dx+bw/2:.1f}" y="{y-5:.1f}" text-anchor="middle" font-size="14" font-weight="700" fill="{col}">{_fr1(t[key])}</text>')
+        lab = f"{t['de']}-{t['a']}'"
+        parts.append(f'<text x="{cx:.1f}" y="{H-B+20}" text-anchor="middle" font-size="14" fill="#7a6a63">{lab}</text>')
+        e = t["ecart"]
+        col = "#2a7d4f" if e > 0 else ("#b3261e" if e < 0 else "#7a6a63")
+        parts.append(f'<text x="{cx:.1f}" y="{H-B+44}" text-anchor="middle" font-size="17" font-weight="800" fill="{col}">{("+" if e > 0 else "")}{_fr1(e)}</text>')
+    parts.append(f'<text x="{L-8}" y="{H-B+44}" text-anchor="end" font-size="12" fill="#7a6a63">écart</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def compute_cartons(instances):
     """Cartons du match (label « Carton jaune / rouge », ou groupe Carton) : côté, joueur (UBB seulement, l'adversaire
     n'est pas tagué joueur par joueur), couleur et minute de jeu (mi-temps retirée). Trié par minute."""
