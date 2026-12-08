@@ -21,6 +21,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from flask import Flask, render_template, request, redirect, url_for, flash, g, abort, session, Response, jsonify
 import bareme
+import formation
 import compte_rendu
 import parser as _parser
 from parser import (
@@ -1266,6 +1267,15 @@ def init_db():
         CREATE TABLE IF NOT EXISTS gp_cibles (
             critere TEXT PRIMARY KEY,
             valeur DOUBLE PRECISION NOT NULL
+        )
+    """)
+    # Plan de formation au poste (contenu JSON modifiable depuis la page).
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS plans_formation (
+            slug TEXT PRIMARY KEY,
+            nom TEXT NOT NULL,
+            data TEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT NOW()
         )
     """)
     # Réglages du barème de notation (poids / cible / plancher d'un critère pour un poste).
@@ -7060,6 +7070,92 @@ def season_bareme():
 def _fmt_nb(v):
     v = float(v)
     return str(int(v)) if v == int(v) else str(round(v, 1)).replace(".", ",")
+
+
+def _plans_formation(db):
+    """Plans enregistrés {slug: {nom, data}} ; le plan « Ouvreur » existe toujours (contenu par défaut)."""
+    plans = {}
+    for r in db.execute("SELECT slug, nom, data FROM plans_formation ORDER BY nom").fetchall():
+        try:
+            plans[r["slug"]] = {"nom": r["nom"], "data": json.loads(r["data"])}
+        except ValueError:
+            continue
+    if formation.SLUG_DEFAUT not in plans:
+        plans[formation.SLUG_DEFAUT] = {"nom": formation.NOM_DEFAUT, "data": formation.plan_defaut()}
+    return plans
+
+
+@app.route("/season/formation")
+def season_formation():
+    """Plan de formation au poste : objectifs, semaine type, routines, fiche d'évaluation.
+    Indépendant des matchs sélectionnés ; modifiable (admin) directement dans la page."""
+    selected, ctx = _season_common("formation")
+    plans = _plans_formation(get_db())
+    slug = request.args.get("p") or formation.SLUG_DEFAUT
+    if slug not in plans:
+        slug = formation.SLUG_DEFAUT
+    return render_template("season_formation.html", plans=plans, slug=slug, plan=plans[slug]["data"],
+                           peut_modifier=bool(session.get("is_admin")), **ctx)
+
+
+@app.route("/season/formation/<slug>/enregistrer", methods=["POST"])
+@admin_required
+def season_formation_save(slug):
+    data = request.get_json(silent=True)
+    if not formation.valider(data):
+        return jsonify({"ok": False, "erreur": "Contenu invalide."}), 400
+    brut = json.dumps(data, ensure_ascii=False)
+    if len(brut) > 400_000:
+        return jsonify({"ok": False, "erreur": "Plan trop volumineux."}), 400
+    db = get_db()
+    nom = (_plans_formation(db).get(slug) or {}).get("nom") or slug
+    db.execute("""INSERT INTO plans_formation (slug, nom, data, updated_at) VALUES (%s,%s,%s,NOW())
+                  ON CONFLICT (slug) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()""", (slug, nom, brut))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/season/formation/<slug>/reinitialiser", methods=["POST"])
+@admin_required
+def season_formation_reset(slug):
+    """Remet le contenu d'origine (le plan Ouvreur) ; un plan créé en plus est supprimé."""
+    db = get_db()
+    if slug == formation.SLUG_DEFAUT:
+        db.execute("DELETE FROM plans_formation WHERE slug = %s", (slug,))
+        flash("Plan remis à son contenu d'origine.", "success")
+    else:
+        db.execute("DELETE FROM plans_formation WHERE slug = %s", (slug,))
+        flash("Plan supprimé.", "success")
+        slug = formation.SLUG_DEFAUT
+    db.commit()
+    return redirect(url_for("season_formation", p=slug))
+
+
+@app.route("/season/formation/nouveau", methods=["POST"])
+@admin_required
+def season_formation_new():
+    """Nouveau plan (autre poste) : copie du plan affiché, à adapter ensuite."""
+    nom = (request.form.get("nom") or "").strip()[:60]
+    if not nom:
+        flash("Indique le poste du nouveau plan.", "error")
+        return redirect(url_for("season_formation"))
+    slug = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()).strip("-") or "plan"
+    db = get_db()
+    plans = _plans_formation(db)
+    base, i = slug, 2
+    while slug in plans:
+        slug, i = f"{base}-{i}", i + 1
+    src = plans.get(request.form.get("source") or "", plans[formation.SLUG_DEFAUT])["data"]
+    src = copy.deepcopy(src)
+    src["titre"] = f"Plan de formation — {nom}"
+    for sec in src.get("sections", []):
+        if isinstance(sec.get("kicker"), str):
+            sec["kicker"] = sec["kicker"].replace("OUVREUR ESPOIR", nom.upper())
+    db.execute("INSERT INTO plans_formation (slug, nom, data) VALUES (%s,%s,%s)", (slug, nom, json.dumps(src, ensure_ascii=False)))
+    db.commit()
+    flash(f"Plan « {nom} » créé : adapte son contenu avec « Modifier ».", "success")
+    return redirect(url_for("season_formation", p=slug))
+
 
 
 @app.route("/season/attendus")

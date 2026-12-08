@@ -1,0 +1,359 @@
+{% extends "base.html" %}
+{% import "_ppid_icons.html" as icons %}
+{% set active = 'formation' %}
+{% block title %}Plan de formation — Saison{% endblock %}
+{% block content %}
+<div class="page-header no-print">
+    <div>
+        <h1>{{ icons.rugby() }} Plan de formation</h1>
+        <p class="subtitle">Objectifs, semaine type, routines et fiche d'évaluation d'un poste. {% if peut_modifier %}Clique sur « Modifier » pour changer n'importe quel critère, texte ou valeur.{% endif %}</p>
+    </div>
+    <div class="pf-actions" id="pf-actions"></div>
+</div>
+
+<div class="pf-plans no-print">
+    {% for s, p in plans.items() %}<a href="{{ url_for('season_formation', p=s, m=season_selected_ids) }}" class="{{ 'on' if s == slug else '' }}">{{ p.nom }}</a>{% endfor %}
+    {% if peut_modifier %}
+    <details class="pf-new">
+        <summary>+ Autre poste</summary>
+        <form method="post" action="{{ url_for('season_formation_new') }}">
+            <input type="text" name="nom" placeholder="Poste (ex. : Demi de mêlée)" maxlength="60" required>
+            <input type="hidden" name="source" value="{{ slug }}">
+            <button class="btn btn-secondary" type="submit">Créer à partir de ce plan</button>
+        </form>
+    </details>
+    {% endif %}
+</div>
+
+<div class="pf-board" id="pf-root"><p class="pf-load">Chargement…</p></div>
+
+{% if peut_modifier %}
+<form method="post" action="{{ url_for('season_formation_reset', slug=slug) }}" class="pf-reset no-print"
+      onsubmit='return confirm({{ ("Remettre ce plan à son contenu d'origine ? Tes modifications seront perdues." if slug == "ouvreur" else "Supprimer ce plan ?")|tojson }});'>
+    <button class="btn btn-secondary" type="submit">{{ 'Remettre le contenu d\'origine' if slug == 'ouvreur' else 'Supprimer ce plan' }}</button>
+</form>
+{% endif %}
+
+<script>
+(function () {
+    var PLAN = {{ plan|tojson }};
+    var SLUG = {{ slug|tojson }};
+    var CAN_EDIT = {{ 'true' if peut_modifier else 'false' }};
+    var SAVE_URL = {{ url_for('season_formation_save', slug=slug)|tojson }};
+    var CSRF = {{ (csrf_token() if csrf_token is defined else '')|tojson }};
+    var EDIT = false, dirty = false, cur = 0;
+    var root = document.getElementById('pf-root'), bar = document.getElementById('pf-actions');
+    var TYPES = [['repos', 'Repos'], ['routine', 'Routine'], ['intense', 'Séance intense'], ['leger', 'Routine légère'], ['match', 'Match']];
+
+    function el(tag, cls, text, kids) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null && text !== '') e.textContent = text;
+        (kids || []).forEach(function (k) { if (k) e.appendChild(k); });
+        return e;
+    }
+    function nil() { return document.createTextNode(''); }
+    function touch() { dirty = true; majBarre(); }
+    // Texte : lecture = texte simple ; édition = champ lié à obj[key].
+    function txt(obj, key, o) {
+        o = o || {};
+        var v = obj[key] == null ? '' : String(obj[key]);
+        if (!EDIT) { if (!v && !o.vide) return nil(); return el(o.tag || 'span', o.cls, v || o.vide); }
+        var f = el(o.multi ? 'textarea' : 'input', 'pf-in' + (o.cls ? ' ' + o.cls : ''));
+        if (!o.multi) f.type = o.num ? 'number' : 'text';
+        if (o.num) f.step = 'any';
+        f.value = v; if (o.ph) f.placeholder = o.ph;
+        if (o.multi) f.rows = o.rows || 2;
+        f.addEventListener('input', function () {
+            obj[key] = o.num ? (f.value === '' ? 0 : Number(f.value)) : f.value; touch();
+        });
+        if (o.live) f.addEventListener('change', function () { render(); });
+        return f;
+    }
+    function sel(obj, key, opts, live) {
+        if (!EDIT) return nil();
+        var s = el('select', 'pf-in');
+        opts.forEach(function (op) { var x = el('option', null, op[1]); x.value = op[0]; if (obj[key] === op[0]) x.selected = true; s.appendChild(x); });
+        s.addEventListener('change', function () { obj[key] = s.value; touch(); if (live) render(); });
+        return s;
+    }
+    function chk(obj, key, label) {
+        if (!EDIT) return nil();
+        var l = el('label', 'pf-chk'), c = el('input'); c.type = 'checkbox'; c.checked = !!obj[key];
+        c.addEventListener('change', function () { obj[key] = c.checked; touch(); render(); });
+        l.appendChild(c); l.appendChild(document.createTextNode(' ' + label)); return l;
+    }
+    // Boutons ↑ ↓ ✕ d'une ligne de liste (édition uniquement).
+    function ctl(arr, i) {
+        if (!EDIT) return nil();
+        var d = el('span', 'pf-ctl no-print');
+        function b(t, title, fn) { var x = el('button', null, t); x.type = 'button'; x.title = title; x.addEventListener('click', function (ev) { ev.preventDefault(); fn(); touch(); render(); }); d.appendChild(x); }
+        if (i > 0) b('↑', 'Monter', function () { var t = arr[i]; arr[i] = arr[i - 1]; arr[i - 1] = t; });
+        if (i < arr.length - 1) b('↓', 'Descendre', function () { var t = arr[i]; arr[i] = arr[i + 1]; arr[i + 1] = t; });
+        b('✕', 'Supprimer', function () { arr.splice(i, 1); });
+        return d;
+    }
+    function add(arr, modele, label) {
+        if (!EDIT) return nil();
+        var x = el('button', 'pf-add no-print', '+ ' + (label || 'Ajouter')); x.type = 'button';
+        x.addEventListener('click', function () { arr.push(JSON.parse(JSON.stringify(modele))); touch(); render(); });
+        return x;
+    }
+    function titre(obj, key, tag) { return txt(obj, key, {tag: tag || 'h2', cls: 'pf-h2'}); }
+    function head(s) {
+        var h = el('div', 'pf-head');
+        h.appendChild(txt(s, 'kicker', {cls: 'pf-kicker', tag: 'div', ph: 'Surtitre'}));
+        h.appendChild(txt(s, 'titre', {cls: 'pf-title', tag: 'h2', ph: 'Titre'}));
+        if ('sous_titre' in s) h.appendChild(txt(s, 'sous_titre', {cls: 'pf-sub', tag: 'p', ph: 'Sous-titre'}));
+        return h;
+    }
+    function nbfmt(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
+
+    // ---------- Cadre ----------
+    function rCadre(s) {
+        var w = el('div'); w.appendChild(head(s));
+        var g = el('div', 'pf-cadre');
+        s.blocs.forEach(function (b, i) {
+            var c = el('div', 'pf-card');
+            var hd = el('div', 'pf-card-head'); hd.appendChild(txt(b, 'titre', {ph: 'Titre'})); hd.appendChild(ctl(s.blocs, i)); c.appendChild(hd);
+            var ul = el('ul', 'pf-list');
+            b.items.forEach(function (_, j) {
+                var li = el('li');
+                var holder = {get v() { return b.items[j]; }, set v(x) { b.items[j] = x; }};
+                li.appendChild(txt(holder, 'v', {multi: true, rows: 2}));
+                li.appendChild(ctl(b.items, j)); ul.appendChild(li);
+            });
+            c.appendChild(ul); c.appendChild(add(b.items, '', 'Ligne')); g.appendChild(c);
+        });
+        w.appendChild(g); w.appendChild(add(s.blocs, {titre: 'Nouveau bloc', items: ['']}, 'Bloc'));
+        return w;
+    }
+
+    // ---------- Objectifs ----------
+    function rObjectifs(s) {
+        var w = el('div'); w.appendChild(head(s));
+        var t = el('div', 'pf-obj');
+        var h = el('div', 'pf-obj-row pf-obj-head');
+        [0, 1, 2].forEach(function (i) { var holder = {get v() { return s.en_tetes[i]; }, set v(x) { s.en_tetes[i] = x; }}; var c = el('span'); c.appendChild(txt(holder, 'v', {})); h.appendChild(c); if (i === 1) h.appendChild(el('span', 'pf-arrow')); });
+        t.appendChild(h);
+        s.lignes.forEach(function (l, i) {
+            var r = el('div', 'pf-obj-row');
+            r.appendChild(el('span', 'pf-obj-nom', null, [txt(l, 'nom', {ph: 'Compétence'})]));
+            r.appendChild(el('span', 'pf-obj-esp', null, [txt(l, 'espoir', {ph: 'Niveau actuel'})]));
+            r.appendChild(el('span', 'pf-arrow', '→'));
+            r.appendChild(el('span', 'pf-obj-cib', null, [txt(l, 'cible', {ph: 'Cible'})]));
+            r.appendChild(ctl(s.lignes, i)); t.appendChild(r);
+        });
+        w.appendChild(t); w.appendChild(add(s.lignes, {nom: '', espoir: '', cible: ''}, 'Compétence'));
+        w.appendChild(titre(s, 'niveaux_titre'));
+        var st = el('div', 'pf-stairs');
+        s.niveaux.forEach(function (n, i) {
+            var b = el('div', 'pf-stair pf-stair-' + Math.min(i, 3));
+            b.style.minHeight = (110 + i * 42) + 'px';
+            b.appendChild(txt(n, 'seuil', {cls: 'pf-stair-n', tag: 'div', ph: 'Seuil'}));
+            b.appendChild(txt(n, 'titre', {cls: 'pf-stair-t', tag: 'div', ph: 'Niveau'}));
+            b.appendChild(txt(n, 'desc', {cls: 'pf-stair-d', tag: 'div', multi: true, ph: 'Condition'}));
+            b.appendChild(ctl(s.niveaux, i)); st.appendChild(b);
+        });
+        w.appendChild(st); w.appendChild(add(s.niveaux, {seuil: '', titre: '', desc: ''}, 'Niveau'));
+        w.appendChild(txt(s, 'note', {tag: 'p', cls: 'pf-note', multi: true}));
+        return w;
+    }
+
+    // ---------- Semaine ----------
+    function rSemaine(s) {
+        var w = el('div'); w.appendChild(head(s));
+        var max = Math.max.apply(null, s.jours.map(function (j) { return Number(j.frappes) || 0; }).concat([1]));
+        var g = el('div', 'pf-week');
+        s.jours.forEach(function (j, i) {
+            var c = el('div', 'pf-day');
+            c.appendChild(el('div', 'pf-day-top', null, [txt(j, 'jour', {cls: 'pf-day-name', tag: 'div', ph: 'Jour'}), txt(j, 'repere', {cls: 'pf-day-rep' + (j.type === 'match' ? ' is-match' : ''), tag: 'div', ph: 'J-x'})]));
+            var plot = el('div', 'pf-day-plot'), b = el('div', 'pf-bar pf-bar-' + j.type);
+            b.style.height = Math.max(8, Math.round(150 * (Number(j.frappes) || 0) / max)) + 'px';
+            plot.appendChild(b); c.appendChild(plot);
+            c.appendChild(txt(j, 'valeur', {cls: 'pf-day-val', tag: 'div', ph: 'Frappes'}));
+            var d = el('div', 'pf-day-desc');
+            if (!EDIT) { if (j.gras) d.appendChild(el('strong', null, j.gras + ' ')); d.appendChild(document.createTextNode(j.desc || '')); }
+            else { d.appendChild(txt(j, 'gras', {ph: 'Nom (Séance A…)'})); d.appendChild(txt(j, 'desc', {multi: true, ph: 'Description'})); }
+            c.appendChild(d);
+            if (EDIT) {
+                var ed = el('div', 'pf-day-edit');
+                ed.appendChild(el('label', null, 'Frappes (hauteur)')); ed.appendChild(txt(j, 'frappes', {num: true, live: true}));
+                ed.appendChild(sel(j, 'type', TYPES, true)); ed.appendChild(ctl(s.jours, i)); c.appendChild(ed);
+            }
+            g.appendChild(c);
+        });
+        w.appendChild(g); w.appendChild(add(s.jours, {jour: 'JOUR', repere: '', valeur: '', frappes: 20, type: 'routine', gras: '', desc: ''}, 'Jour'));
+        w.appendChild(txt(s, 'note_barres', {tag: 'p', cls: 'pf-note'}));
+        w.appendChild(titre(s, 'cycle_titre'));
+        var cy = el('div', 'pf-cycle');
+        s.cycle.forEach(function (c, i) {
+            var b = el('div', 'pf-cy pf-cy-' + Math.min(i, 3));
+            b.appendChild(txt(c, 'sem', {cls: 'pf-cy-sem', tag: 'div', ph: 'Semaines'}));
+            b.appendChild(txt(c, 'titre', {cls: 'pf-cy-t', tag: 'div', ph: 'Phase'}));
+            b.appendChild(txt(c, 'desc', {cls: 'pf-cy-d', tag: 'div', multi: true, ph: 'Contenu'}));
+            b.appendChild(ctl(s.cycle, i)); cy.appendChild(b);
+        });
+        w.appendChild(cy); w.appendChild(add(s.cycle, {sem: '', titre: '', desc: ''}, 'Phase'));
+        w.appendChild(titre(s, 'regles_titre'));
+        var rg = el('div', 'pf-rules');
+        s.regles.forEach(function (r, i) {
+            var b = el('div', 'pf-card pf-rule');
+            b.appendChild(txt(r, 'titre', {cls: 'pf-rule-t', tag: 'strong', ph: 'Règle'}));
+            b.appendChild(txt(r, 'desc', {cls: 'pf-rule-d', tag: 'div', ph: 'Précision'}));
+            b.appendChild(ctl(s.regles, i)); rg.appendChild(b);
+        });
+        w.appendChild(rg); w.appendChild(add(s.regles, {titre: '', desc: ''}, 'Règle'));
+        return w;
+    }
+
+    // ---------- Routine ----------
+    function rRoutine(s) {
+        var w = el('div'); w.appendChild(head(s));
+        var pa = el('div', 'pf-pills');
+        s.pastilles.forEach(function (p, i) {
+            var holder = {get v() { return s.pastilles[i]; }, set v(x) { s.pastilles[i] = x; }};
+            var b = el('span', 'pf-pill' + (i === 0 ? ' is-main' : '')); b.appendChild(txt(holder, 'v', {ph: 'Repère'})); b.appendChild(ctl(s.pastilles, i)); pa.appendChild(b);
+        });
+        w.appendChild(pa); w.appendChild(add(s.pastilles, '', 'Repère'));
+        var total = s.etapes.reduce(function (a, e) { return a + (Number(e.duree) || 0); }, 0), cum = 0;
+        var tl = el('div', 'pf-tl'), lab = el('div', 'pf-tl-lab');
+        s.etapes.forEach(function (e, i) {
+            var seg = el('span', 'pf-tl-seg pf-tl-' + Math.min(i, 3)); seg.style.flex = String(Math.max(Number(e.duree) || 1, 1)); tl.appendChild(seg);
+            var l = el('span', null, cum + "'"); l.style.flex = String(Math.max(Number(e.duree) || 1, 1)); lab.appendChild(l); cum += Number(e.duree) || 0;
+        });
+        var fin = el('span', 'pf-tl-fin', "→ " + total + "'"); lab.appendChild(fin);
+        w.appendChild(tl); w.appendChild(lab);
+        var g = el('div', 'pf-steps');
+        s.etapes.forEach(function (e, i) {
+            var c = el('div', 'pf-card pf-step');
+            var h = el('div', 'pf-step-head');
+            h.appendChild(el('span', 'pf-step-n pf-tl-c' + Math.min(i, 3), ('0' + (i + 1)).slice(-2)));
+            h.appendChild(txt(e, 'titre', {cls: 'pf-step-t', ph: 'Étape'}));
+            var d = el('span', 'pf-step-d'); d.appendChild(txt(e, 'duree', {num: true, live: true})); d.appendChild(document.createTextNode(' min')); h.appendChild(d);
+            c.appendChild(h); c.appendChild(txt(e, 'desc', {tag: 'p', multi: true, rows: 3, ph: 'Contenu'})); c.appendChild(ctl(s.etapes, i)); g.appendChild(c);
+        });
+        w.appendChild(g); w.appendChild(add(s.etapes, {titre: '', duree: 5, desc: ''}, 'Étape'));
+        w.appendChild(titre(s, 'bloc_titre'));
+        var t = el('div', 'pf-tab');
+        var hd = el('div', 'pf-tab-row pf-tab-head');
+        [0, 1, 2].forEach(function (i) { var holder = {get v() { return s.bloc_en_tetes[i]; }, set v(x) { s.bloc_en_tetes[i] = x; }}; hd.appendChild(el('span', null, null, [txt(holder, 'v', {})])); });
+        t.appendChild(hd);
+        s.blocs.forEach(function (b, i) {
+            var r = el('div', 'pf-tab-row' + (b.veille ? ' is-veille' : ''));
+            r.appendChild(el('span', 'pf-tab-j', null, [txt(b, 'jour', {ph: 'Jour'})]));
+            r.appendChild(el('span', null, null, [txt(b, 'bloc', {multi: true, ph: 'Bloc technique'})]));
+            var c = el('span', 'pf-tab-c', null, [txt(b, 'consigne', {multi: true, ph: 'Consigne clé'})]);
+            if (EDIT) { c.appendChild(chk(b, 'veille', 'Veille de match (surligné)')); c.appendChild(ctl(s.blocs, i)); }
+            r.appendChild(c); t.appendChild(r);
+        });
+        w.appendChild(t); w.appendChild(add(s.blocs, {jour: '', bloc: '', consigne: '', veille: false}, 'Jour'));
+        var pi = el('div', 'pf-feet');
+        s.pieds.forEach(function (p, i) {
+            var b = el('div', 'pf-foot'); b.appendChild(txt(p, 'titre', {tag: 'strong', ph: 'Repère'})); b.appendChild(txt(p, 'desc', {tag: 'div', ph: 'Précision'})); b.appendChild(ctl(s.pieds, i)); pi.appendChild(b);
+        });
+        w.appendChild(pi); w.appendChild(add(s.pieds, {titre: '', desc: ''}, 'Repère'));
+        return w;
+    }
+
+    // ---------- Évaluation ----------
+    function rEvaluation(s) {
+        var w = el('div', 'pf-eval');
+        var h = el('div', 'pf-head pf-head-light');
+        h.appendChild(txt(s, 'kicker', {cls: 'pf-kicker', tag: 'div'}));
+        var l = el('div', 'pf-eval-top'); l.appendChild(txt(s, 'titre', {cls: 'pf-title', tag: 'h2'}));
+        l.appendChild(el('div', 'pf-eval-meta', null, [txt(s, 'duree', {tag: 'div'}), txt(s, 'cadre_test', {tag: 'div'})]));
+        h.appendChild(l); w.appendChild(h);
+        var ch = el('div', 'pf-champs');
+        s.champs.forEach(function (c, i) {
+            var holder = {get v() { return s.champs[i]; }, set v(x) { s.champs[i] = x; }};
+            var b = el('div', 'pf-champ'); b.appendChild(txt(holder, 'v', {tag: 'span'})); b.appendChild(ctl(s.champs, i)); ch.appendChild(b);
+        });
+        w.appendChild(ch); w.appendChild(add(s.champs, '', 'Champ'));
+        var t = el('div', 'pf-tab pf-tab-eval');
+        var hd = el('div', 'pf-tab-row pf-tab-head');
+        [0, 1, 2, 3, 4].forEach(function (i) { var holder = {get v() { return s.en_tetes[i]; }, set v(x) { s.en_tetes[i] = x; }}; hd.appendChild(el('span', null, null, [txt(holder, 'v', {})])); });
+        t.appendChild(hd);
+        var total = 0;
+        s.tests.forEach(function (x, i) {
+            total += Number(x.points) || 0;
+            var r = el('div', 'pf-tab-row');
+            r.appendChild(el('span', 'pf-tab-j', null, [txt(x, 'test', {multi: true, ph: 'Test'})]));
+            r.appendChild(el('span', null, null, [txt(x, 'mesure', {multi: true, ph: 'Mesure'})]));
+            r.appendChild(el('span', 'pf-res', null, [txt(x, 'resultat', {ph: '__ / 20'})]));
+            r.appendChild(el('span', null, null, [txt(x, 'bareme', {ph: 'Barème'})]));
+            var p = el('span', 'pf-pts'); if (!EDIT) { p.appendChild(document.createTextNode('__ / ' + x.points)); } else { p.appendChild(txt(x, 'points', {num: true, live: true})); p.appendChild(ctl(s.tests, i)); }
+            r.appendChild(p); t.appendChild(r);
+        });
+        w.appendChild(t); w.appendChild(add(s.tests, {test: '', mesure: '', resultat: '', bareme: '', points: 10}, 'Test'));
+        w.appendChild(titre(s, 't1_titre'));
+        var g = el('div', 'pf-t1');
+        s.t1.forEach(function (c, i) {
+            var b = el('div', 'pf-t1c');
+            b.appendChild(txt(c, 'dist', {tag: 'strong', ph: 'Distance'})); b.appendChild(txt(c, 'axe', {tag: 'div', ph: 'Position'}));
+            var bx = el('div', 'pf-boxes'); for (var k = 0; k < (Number(c.tirs) || 0); k++) bx.appendChild(el('i'));
+            b.appendChild(bx);
+            if (EDIT) { var n = el('div', 'pf-day-edit'); n.appendChild(el('label', null, 'Tirs')); n.appendChild(txt(c, 'tirs', {num: true, live: true})); n.appendChild(ctl(s.t1, i)); b.appendChild(n); }
+            g.appendChild(b);
+        });
+        w.appendChild(g); w.appendChild(add(s.t1, {dist: '', axe: '', tirs: 4}, 'Position'));
+        w.appendChild(txt(s, 't1_note', {tag: 'p', cls: 'pf-note'}));
+        var cs = el('div', 'pf-calc');
+        var cl = el('div', 'pf-calc-l'); cl.appendChild(txt(s, 'calcul_titre', {tag: 'strong'})); cl.appendChild(document.createTextNode(' ')); cl.appendChild(txt(s, 'calcul', {multi: true, rows: 3}));
+        var sc = el('div', 'pf-score'); sc.appendChild(txt(s, 'score_titre', {cls: 'pf-score-t', tag: 'div'})); sc.appendChild(el('div', 'pf-score-v', '____ / ' + total));
+        if (total !== 100) sc.appendChild(el('div', 'pf-score-w', 'Total des points : ' + total + ' (le barème de départ est sur 100)'));
+        cs.appendChild(cl); cs.appendChild(sc); w.appendChild(cs);
+        var pf = el('div', 'pf-pied');
+        s.pied.forEach(function (p, i) {
+            var holder = {get v() { return s.pied[i]; }, set v(x) { s.pied[i] = x; }};
+            var b = el('div', 'pf-pied-c'); b.appendChild(txt(holder, 'v', {tag: 'span'})); b.appendChild(el('div', 'pf-pied-l')); b.appendChild(ctl(s.pied, i)); pf.appendChild(b);
+        });
+        w.appendChild(pf); w.appendChild(add(s.pied, '', 'Champ'));
+        return w;
+    }
+
+    var RENDU = {cadre: rCadre, objectifs: rObjectifs, semaine: rSemaine, routine: rRoutine, evaluation: rEvaluation};
+
+    function majBarre() {
+        bar.innerHTML = '';
+        if (EDIT) {
+            var s = el('button', 'btn btn-primary', dirty ? 'Enregistrer' : 'Enregistré'); s.type = 'button'; s.disabled = !dirty; s.addEventListener('click', enregistrer);
+            var a = el('button', 'btn btn-secondary', 'Annuler'); a.type = 'button'; a.addEventListener('click', function () { if (!dirty || confirm('Abandonner les modifications non enregistrées ?')) { dirty = false; location.reload(); } });
+            bar.appendChild(s); bar.appendChild(a);
+        } else {
+            if (CAN_EDIT) { var m = el('button', 'btn btn-primary', 'Modifier'); m.type = 'button'; m.addEventListener('click', function () { EDIT = true; render(); }); bar.appendChild(m); }
+            var p = el('button', 'btn btn-secondary', 'Imprimer / PDF'); p.type = 'button'; p.addEventListener('click', function () { if (window.preparePrint) preparePrint(); else window.print(); }); bar.appendChild(p);
+        }
+    }
+    function enregistrer() {
+        var h = {'Content-Type': 'application/json'}; if (CSRF) h['X-CSRFToken'] = CSRF;
+        fetch(SAVE_URL, {method: 'POST', headers: h, body: JSON.stringify(PLAN), credentials: 'same-origin'})
+            .then(function (r) { return r.json().catch(function () { return {ok: false, erreur: 'Réponse inattendue.'}; }); })
+            .then(function (j) {
+                if (j.ok) { dirty = false; EDIT = false; render(); } else { alert(j.erreur || 'Enregistrement impossible.'); }
+            }).catch(function () { alert('Enregistrement impossible (réseau).'); });
+    }
+    function render() {
+        majBarre();
+        root.innerHTML = '';
+        root.className = 'pf-board' + (EDIT ? ' is-edit' : '');
+        var nav = el('div', 'pf-tabs no-print');
+        PLAN.sections.forEach(function (s, i) {
+            var b = el('button', i === cur ? 'on' : '', s.onglet || s.titre); b.type = 'button';
+            b.addEventListener('click', function () { cur = i; history.replaceState(null, '', '#' + s.id); render(); });
+            nav.appendChild(b);
+        });
+        root.appendChild(nav);
+        var s = PLAN.sections[cur];
+        var body = el('div', 'pf-body pf-t-' + s.type);
+        if (EDIT) body.appendChild(el('p', 'pf-edit-hint no-print', 'Mode modification : change les textes et les valeurs directement, puis clique sur « Enregistrer ». Les boutons ↑ ↓ ✕ réordonnent ou suppriment une ligne.'));
+        body.appendChild(RENDU[s.type](s));
+        root.appendChild(body);
+    }
+    var h = (location.hash || '').slice(1);
+    PLAN.sections.forEach(function (s, i) { if (s.id === h) cur = i; });
+    window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    render();
+})();
+</script>
+{% endblock %}
