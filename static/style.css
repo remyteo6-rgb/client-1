@@ -4284,3 +4284,10 @@ input[type=number].pf-in{max-width:90px}
 .pf-panel-add{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
 .pf-panel-add .pf-in{width:190px}.pf-panel .pf-add{margin:0}
 .pf-in.report-title{width:220px;font-size:22px}
+
+/* Diapos de détail très larges (plus de 20 colonnes, ex. « Jeu au pied & marque ») : largeurs en % pour rester dans la diapo */
+.bjr-dense .bjr-c-num { width: 2.8%; } .bjr-dense .bjr-c-poste { width: 6.5%; } .bjr-dense .bjr-c-nom { width: 10.5%; }
+.bjr-dense .bjr-c-sm { width: 3%; } .bjr-dense .bjr-c-wide { width: 4.1%; } .bjr-dense .bjr-c-xw { width: 4.9%; }
+.bjr-dense .bjr-table td, .bjr-dense .bjr-table th { padding-left: 2px; padding-right: 2px; }
+.bjr-dense .bjr-table td { font-size: 14px; } .bjr-dense .bjr-table td.bjr-pos, .bjr-dense .bjr-table td.bjr-neg { font-size: 14.5px; }
+.bjr-dense .bjr-cols th { font-size: 11.5px; } .bjr-dense .bjr-poste { font-size: 13px; } .bjr-dense .bjr-nom { font-size: 15px; }

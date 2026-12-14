@@ -42,7 +42,7 @@
 <div class="card"><p>Les soutiens (1er / 2e / 3+) et les cartouches ne sont pas codés sur ce match : cette page arrive avec la nouvelle grille de codage.</p></div>
 {% endif %}
 {% for sl in detail_slides %}
-<div class="report-board bjr-report bjr-detail">
+<div class="report-board bjr-report bjr-detail{{ ' bjr-dense' if sl.cols|length >= 20 else '' }}">
     <div class="report-head">
         <img class="report-head-crest" src="{{ url_for('static', filename='logo.png') }}" alt="{{ match['own_team'] }}">
         <span class="report-title">{{ sl.title }}</span>
