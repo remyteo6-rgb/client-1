@@ -512,7 +512,10 @@ def match_todo(match):
         items.append({"label": label, "ok": bool(ok), "detail": detail, "url": url_for(endpoint, match_id=mid) + anchor})
 
     add("Composition", bool(comp), "" if comp else "non saisie", "match_composition")
-    sans = [c for c in comp if not (stats.get(c) or {}).get("minutes")]
+    # Seuls les titulaires (cases 1 à 15) doivent avoir des minutes : un remplaçant sans minutes
+    # est un joueur qui n'est pas entré en jeu, ce n'est pas une saisie oubliée.
+    brut = list(match.get("composition") or [])
+    sans = [c for i, c in enumerate(brut) if c and i < 15 and not (stats.get(c) or {}).get("minutes")]
     add("Minutes jouées", bool(comp) and not sans,
         "" if not sans else (f"{len(sans)} joueur(s) sans minutes — leurs notes manquent" if comp else "après la composition"),
         "match_composition")
