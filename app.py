@@ -4845,7 +4845,7 @@ _MATCH_CACHE = {}        # id -> (empreinte, match)
 _RESULT_CACHE = {}       # clé -> résultat
 _CACHE_LOCK = threading.Lock()
 _MATCH_CACHE_MAX = 40
-_RESULT_CACHE_MAX = 80
+_RESULT_CACHE_MAX = 40
 _DEPS_TABLES = ("players", "stats_player_postes", "bareme_reglages", "gp_cibles")
 
 
@@ -4922,7 +4922,7 @@ def _version_code():
 _PERSIST_VER = _version_code()
 _PERSIST_MEM = {}
 _PERSIST_OCTETS = 0
-_PERSIST_MAX_OCTETS = 80 * 1024 * 1024   # plafond de mémoire : au-delà, on ne garde plus de nouveaux résultats
+_PERSIST_MAX_OCTETS = 40 * 1024 * 1024   # plafond de mémoire : au-delà, on ne garde plus de nouveaux résultats
 _PERSIST_LOCK = threading.Lock()
 _PERSIST_PRET = False
 _PERSIST_Q = queue.Queue(maxsize=3000)
@@ -5052,6 +5052,13 @@ def _prechauffer():
         print("Préchauffage terminé en %.1f s" % (time.time() - t0), flush=True)
     except Exception as e:
         print("Préchauffage interrompu :", e, flush=True)
+    finally:
+        # rend au système la mémoire des calculs intermédiaires (le serveur est limité à 512 Mo)
+        try:
+            import gc
+            gc.collect()
+        except Exception:
+            pass
 
 
 def demarrer_prechauffage(delai=1.0):
