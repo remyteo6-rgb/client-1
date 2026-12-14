@@ -41,7 +41,7 @@
 <div class="card"><p>La qualité des soutiens et des cartouches n'est pas codée sur les matchs sélectionnés : elle arrive avec la nouvelle grille de codage.</p></div>
 {% endif %}
 {% for sl in detail_slides %}
-<div class="report-board bjr-report bjr-detail bjr-season board-free">
+<div class="report-board bjr-report bjr-detail{{ ' bjr-dense' if sl.cols|length >= 20 else '' }} bjr-season board-free">
     <div class="report-head">
         <img class="report-head-crest" src="{{ url_for('static', filename='logo.png') }}" alt="{{ match['own_team'] }}">
         <span class="report-title">{{ sl.title }}</span>

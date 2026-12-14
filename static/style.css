@@ -4291,3 +4291,8 @@ input[type=number].pf-in{max-width:90px}
 .bjr-dense .bjr-table td, .bjr-dense .bjr-table th { padding-left: 2px; padding-right: 2px; }
 .bjr-dense .bjr-table td { font-size: 14px; } .bjr-dense .bjr-table td.bjr-pos, .bjr-dense .bjr-table td.bjr-neg { font-size: 14.5px; }
 .bjr-dense .bjr-cols th { font-size: 11.5px; } .bjr-dense .bjr-poste { font-size: 13px; } .bjr-dense .bjr-nom { font-size: 15px; }
+
+/* Page Saison, diapos très larges : le tableau tient dans la largeur, donc plus de colonnes figées à gauche
+   (leurs décalages sont en pixels et ne correspondent plus aux colonnes en %). L'en-tête reste figé en haut. */
+.bjr-season.bjr-dense .bjr-table thead th:first-child, .bjr-season.bjr-dense .bjr-table .bjr-cols th:nth-child(2) { left: auto; }
+.bjr-season.bjr-dense .bjr-table tbody td:nth-child(-n+3) { position: static; left: auto; }
