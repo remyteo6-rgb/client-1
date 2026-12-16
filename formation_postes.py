@@ -285,3 +285,73 @@ DEMI_MELEE = {
         },
     ],
 }
+
+
+# ------------------------------------------------------------------ Onglets « à compléter »
+# Mêmes rubriques que le plan de l'ouvreur : structure prête, contenu à saisir en mode « Modifier ».
+AC = "À compléter"
+
+
+def _ac_objectifs(kicker):
+    return {"id": "objectifs", "type": "objectifs", "onglet": "Objectifs · à compléter", "kicker": kicker,
+            "titre": "OBJECTIFS", "sous_titre": "À compléter : niveau actuel et cible pour chaque compétence",
+            "en_tetes": ["Compétence", "Actuel", "Cible"],
+            "lignes": [{"nom": f"Compétence {i}", "espoir": AC, "cible": AC} for i in range(1, 6)],
+            "niveaux_titre": "NIVEAUX DE PROGRESSION",
+            "niveaux": [{"seuil": "", "titre": f"{i}. Niveau {i}", "desc": AC} for i in range(1, 5)],
+            "note": ""}
+
+
+def _ac_routine(kicker):
+    return {"id": "routine", "type": "routine", "onglet": "Routine · à compléter", "kicker": kicker,
+            "titre": "ROUTINE QUOTIDIENNE", "pastilles": ["Durée : à compléter"],
+            "etapes": [{"titre": f"Étape {i}", "duree": 5, "desc": AC} for i in range(1, 5)],
+            "bloc_titre": "BLOC TECHNIQUE DU JOUR", "bloc_en_tetes": ["Jour", "Bloc technique", "Consigne clé"],
+            "blocs": [{"jour": j, "bloc": AC, "consigne": AC, "veille": False}
+                      for j in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi")],
+            "pieds": [{"titre": "Repère 1", "desc": AC}, {"titre": "Repère 2", "desc": AC}, {"titre": "Repère 3", "desc": AC}]}
+
+
+def _ac_tests(kicker):
+    return {"id": "tests", "type": "evaluation", "onglet": "Batterie de tests · à compléter", "kicker": kicker,
+            "titre": "BATTERIE DE TESTS", "duree": AC, "cadre_test": AC, "champs": ["Joueur", "Date"],
+            "en_tetes": ["Test", "Mesure", "Résultat", "Barème", "Points"],
+            "tests": [{"test": f"T{i}", "mesure": AC, "resultat": "__", "bareme": AC, "points": p}
+                      for i, p in enumerate((20, 20, 20, 20, 10, 10), 1)],
+            "t1_titre": "", "t1": [], "t1_note": "", "calcul_titre": "Calcul des points.", "calcul": AC,
+            "score_titre": "Score composite", "pied": ["Point fort", "Point à travailler"]}
+
+
+def _ac_cycle(sem):
+    sem["cycle_titre"] = "CYCLE DE 6 SEMAINES"
+    sem["cycle"] = [{"sem": s, "titre": t, "desc": AC} for s, t in
+                    (("Semaines 1–2", "Construction"), ("Semaines 3–4", "Développement"),
+                     ("Sem. 5", "Affûtage"), ("Sem. 6", "Test"))]
+    if not sem.get("regles"):
+        sem["regles"] = [{"titre": f"Règle de charge {i}", "desc": AC} for i in (1, 2)]
+    sem["regles_titre"] = "RÈGLES DE CHARGE"
+
+
+def _inserer(plan, sid, section, apres):
+    ids = [s["id"] for s in plan["sections"]]
+    plan["sections"].insert(ids.index(apres) + 1, section)
+
+
+def _completer(plan, kicker, technique=None):
+    if technique:
+        _inserer(plan, "technique", technique, "profil")
+    avant_semaine = [s["id"] for s in plan["sections"]][[s["id"] for s in plan["sections"]].index("semaine") - 1]
+    _inserer(plan, "objectifs", _ac_objectifs(kicker + " · OBJECTIFS"), avant_semaine)
+    for s in plan["sections"]:
+        if s["id"] == "semaine":
+            _ac_cycle(s)
+    _inserer(plan, "routine", _ac_routine(kicker + " · ROUTINE"), "semaine")
+    fin = [s["id"] for s in plan["sections"]]
+    _inserer(plan, "tests", _ac_tests(kicker + " · ÉVALUATION"), fin[-2] if plan["sections"][-1]["id"] == "evaluation" else fin[-1])
+
+
+_completer(TALONNEUR, "TALONNEUR", _cartes(
+    "technique", "Technique · à compléter", "TALONNEUR · TECHNIQUE", "TECHNIQUE DU LANCER",
+    [_c("technique", f"Point technique {i}", [AC], f"0{i}") for i in (1, 2, 3)],
+    "À compléter : les points clés du geste de lancer"))
+_completer(DEMI_MELEE, "DEMI DE MÊLÉE")
