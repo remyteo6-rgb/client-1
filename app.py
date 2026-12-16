@@ -7091,9 +7091,14 @@ def _plans_formation(db):
             plans[r["slug"]] = {"nom": r["nom"], "data": json.loads(r["data"])}
         except ValueError:
             continue
-    if formation.SLUG_DEFAUT not in plans:
-        plans[formation.SLUG_DEFAUT] = {"nom": formation.NOM_DEFAUT, "data": formation.plan_defaut()}
-    return plans
+    # Les plans fournis d'office (Ouvreur, Talonneur, Demi de mêlée) existent toujours, dans cet ordre,
+    # avant les plans créés par Téo ; un plan modifié et enregistré remplace son contenu d'origine.
+    ordre = {}
+    for slug, d in formation.DEFAUTS.items():
+        ordre[slug] = plans.get(slug) or {"nom": d["nom"], "data": formation.plan_defaut(slug)}
+    for slug, p in plans.items():
+        ordre.setdefault(slug, p)
+    return ordre
 
 
 @app.route("/season/formation")
@@ -7105,7 +7110,7 @@ def season_formation():
     slug = request.args.get("p") or formation.SLUG_DEFAUT
     if slug not in plans:
         slug = formation.SLUG_DEFAUT
-    return render_template("season_formation.html", modeles=formation.MODELES, plans=plans, slug=slug, plan=plans[slug]["data"],
+    return render_template("season_formation.html", modeles=formation.MODELES, plans=plans, slug=slug, slugs_defaut=list(formation.DEFAUTS), plan=plans[slug]["data"],
                            peut_modifier=bool(session.get("is_admin")), **ctx)
 
 
@@ -7129,9 +7134,9 @@ def season_formation_save(slug):
 @app.route("/season/formation/<slug>/reinitialiser", methods=["POST"])
 @admin_required
 def season_formation_reset(slug):
-    """Remet le contenu d'origine (le plan Ouvreur) ; un plan créé en plus est supprimé."""
+    """Remet le contenu d'origine d'un plan fourni d'office ; un plan créé en plus est supprimé."""
     db = get_db()
-    if slug == formation.SLUG_DEFAUT:
+    if slug in formation.DEFAUTS:
         db.execute("DELETE FROM plans_formation WHERE slug = %s", (slug,))
         flash("Plan remis à son contenu d'origine.", "success")
     else:

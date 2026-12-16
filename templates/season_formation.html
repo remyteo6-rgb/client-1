@@ -29,8 +29,8 @@
 
 {% if peut_modifier %}
 <form method="post" action="{{ url_for('season_formation_reset', slug=slug) }}" class="pf-reset no-print"
-      onsubmit='return confirm({{ ("Remettre ce plan à son contenu d'origine ? Tes modifications seront perdues." if slug == "ouvreur" else "Supprimer ce plan ?")|tojson }});'>
-    <button class="btn btn-secondary" type="submit">{{ 'Remettre le contenu d\'origine' if slug == 'ouvreur' else 'Supprimer ce plan' }}</button>
+      onsubmit='return confirm({{ ("Remettre ce plan à son contenu d'origine ? Tes modifications seront perdues." if slug in slugs_defaut else "Supprimer ce plan ?")|tojson }});'>
+    <button class="btn btn-secondary" type="submit">{{ 'Remettre le contenu d\'origine' if slug in slugs_defaut else 'Supprimer ce plan' }}</button>
 </form>
 {% endif %}
 
@@ -39,7 +39,7 @@
     var PLAN = {{ plan|tojson }};
     var SLUG = {{ slug|tojson }};
     var MODELES = {{ modeles|tojson }};
-    var TYPE_LIB = {cadre: 'Liste de blocs', objectifs: 'Objectifs + niveaux', semaine: 'Semaine type', routine: 'Routine', evaluation: 'Fiche d\'évaluation'};
+    var TYPE_LIB = {cadre: 'Liste de blocs', objectifs: 'Objectifs + niveaux', semaine: 'Semaine type', routine: 'Routine', evaluation: 'Fiche d\'évaluation (tests)', cartes: 'Cartes colorées (thème)', grille: 'Fiche à notes'};
     var CAN_EDIT = {{ 'true' if peut_modifier else 'false' }};
     var SAVE_URL = {{ url_for('season_formation_save', slug=slug)|tojson }};
     var CSRF = {{ (csrf_token() if csrf_token is defined else '')|tojson }};
@@ -178,14 +178,14 @@
             var plot = el('div', 'pf-day-plot'), b = el('div', 'pf-bar pf-bar-' + j.type);
             b.style.height = Math.max(8, Math.round(150 * (Number(j.frappes) || 0) / max)) + 'px';
             plot.appendChild(b); c.appendChild(plot);
-            c.appendChild(txt(j, 'valeur', {cls: 'pf-day-val', tag: 'div', ph: 'Frappes'}));
+            c.appendChild(txt(j, 'valeur', {cls: 'pf-day-val', tag: 'div', ph: (s.unite || 'frappes')}));
             var d = el('div', 'pf-day-desc');
             if (!EDIT) { if (j.gras) d.appendChild(el('strong', null, j.gras + ' ')); d.appendChild(document.createTextNode(j.desc || '')); }
             else { d.appendChild(txt(j, 'gras', {ph: 'Nom (Séance A…)'})); d.appendChild(txt(j, 'desc', {multi: true, ph: 'Description'})); }
             c.appendChild(d);
             if (EDIT) {
                 var ed = el('div', 'pf-day-edit');
-                ed.appendChild(el('label', null, 'Frappes (hauteur)')); ed.appendChild(txt(j, 'frappes', {num: true, live: true}));
+                ed.appendChild(el('label', null, (s.unite || 'frappes').replace(/^./, function (c) { return c.toUpperCase(); }) + ' (hauteur)')); ed.appendChild(txt(j, 'frappes', {num: true, live: true}));
                 ed.appendChild(sel(j, 'type', TYPES, true)); ed.appendChild(ctl(s.jours, i)); c.appendChild(ed);
             }
             g.appendChild(c);
@@ -316,6 +316,86 @@
         return w;
     }
 
+
+    // ---------- Cartes colorées (profil, thèmes) ----------
+    var FAMILLES = [['technique', 'Technique'], ['tactique', 'Tactique'], ['physique', 'Physique'], ['mental', 'Mental'], ['defense', 'Défense'], ['neutre', 'Autre']];
+    var FAM_LIB = {}; FAMILLES.forEach(function (f) { FAM_LIB[f[0]] = f[1]; });
+    function rCartes(s) {
+        var w = el('div', 'pf-cartes-w'); w.appendChild(head(s));
+        var g = el('div', 'pf-cartes');
+        s.cartes.forEach(function (c, i) {
+            var fam = c.famille || 'neutre';
+            var k = el('div', 'pf-carte pf-fam-' + fam);
+            var top = el('div', 'pf-carte-top');
+            top.appendChild(txt(c, 'num', {cls: 'pf-carte-n', tag: 'span', ph: '01'}));
+            if (!EDIT) top.appendChild(el('span', 'pf-carte-f', FAM_LIB[fam] || ''));
+            else top.appendChild(sel(c, 'famille', FAMILLES, true));
+            top.appendChild(ctl(s.cartes, i)); k.appendChild(top);
+            k.appendChild(txt(c, 'titre', {cls: 'pf-carte-t', tag: 'h3', ph: 'Titre'}));
+            var ul = el('ul', 'pf-carte-l');
+            c.items.forEach(function (_, j) {
+                var li = el('li'), holder = {get v() { return c.items[j]; }, set v(x) { c.items[j] = x; }};
+                li.appendChild(txt(holder, 'v', {multi: true, rows: 2, ph: 'Ligne'})); li.appendChild(ctl(c.items, j)); ul.appendChild(li);
+            });
+            k.appendChild(ul); k.appendChild(add(c.items, '', 'Ligne')); g.appendChild(k);
+        });
+        w.appendChild(g); w.appendChild(add(s.cartes, {famille: 'technique', num: '', titre: 'Nouvelle carte', items: ['']}, 'Carte'));
+        return w;
+    }
+
+    // ---------- Fiche à notes ----------
+    function rGrille(s) {
+        var w = el('div', 'pf-grille-w'); w.appendChild(head(s));
+        var n = Math.max(1, Number(s.echelle) || 5);
+        var ch = el('div', 'pf-champs');
+        s.champs.forEach(function (c, i) {
+            var holder = {get v() { return s.champs[i]; }, set v(x) { s.champs[i] = x; }};
+            var b = el('div', 'pf-champ'); b.appendChild(txt(holder, 'v', {tag: 'span'})); b.appendChild(ctl(s.champs, i)); ch.appendChild(b);
+        });
+        w.appendChild(ch); w.appendChild(add(s.champs, '', 'Champ'));
+        if (EDIT) { var e = el('div', 'pf-grille-ech no-print'); e.appendChild(el('label', null, 'Notes de 1 à ')); e.appendChild(txt(s, 'echelle', {num: true, live: true}));
+            var rz = el('button', 'pf-add', 'Effacer toutes les notes'); rz.type = 'button';
+            rz.addEventListener('click', function () { s.familles.forEach(function (f) { f.criteres.forEach(function (c) { c.note = 0; }); }); touch(); render(); });
+            e.appendChild(rz); w.appendChild(e); }
+        else w.appendChild(el('p', 'pf-note no-print', 'Note de 1 à ' + n + ' : clique sur « Modifier » pour noter, puis « Enregistrer ».'));
+        s.familles.forEach(function (f, fi) {
+            var fam = f.famille || 'neutre';
+            var bloc = el('div', 'pf-gfam pf-fam-' + fam);
+            var hd = el('div', 'pf-gfam-head');
+            hd.appendChild(txt(f, 'code', {cls: 'pf-gfam-code', tag: 'span', ph: 'A'}));
+            hd.appendChild(txt(f, 'nom', {cls: 'pf-gfam-nom', tag: 'span', ph: 'Famille'}));
+            var vals = f.criteres.map(function (c) { return Number(c.note) || 0; }).filter(function (v) { return v > 0; });
+            var moy = vals.length ? nbfmt(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) : '—';
+            hd.appendChild(el('span', 'pf-gfam-moy', 'Moyenne : ' + moy + ' / ' + n));
+            if (EDIT) { hd.appendChild(sel(f, 'famille', FAMILLES, true)); hd.appendChild(ctl(s.familles, fi)); }
+            bloc.appendChild(hd);
+            f.criteres.forEach(function (c, ci) {
+                var r = el('div', 'pf-grow');
+                var tx = el('div', 'pf-grow-tx');
+                tx.appendChild(txt(c, 'nom', {cls: 'pf-grow-nom', tag: 'strong', ph: 'Critère'}));
+                tx.appendChild(txt(c, 'detail', {cls: 'pf-grow-det', tag: 'div', ph: 'Précision'}));
+                r.appendChild(tx);
+                var bx = el('div', 'pf-gnotes');
+                for (var k = 1; k <= n; k++) (function (k) {
+                    var b = el('span', 'pf-gn' + ((Number(c.note) || 0) >= k ? ' on' : '') + (EDIT ? ' is-click' : ''), String(k));
+                    if (EDIT) b.addEventListener('click', function () { c.note = (Number(c.note) === k) ? 0 : k; touch(); render(); });
+                    bx.appendChild(b);
+                })(k);
+                r.appendChild(bx); r.appendChild(ctl(f.criteres, ci)); bloc.appendChild(r);
+            });
+            bloc.appendChild(add(f.criteres, {nom: '', detail: '', note: 0}, 'Critère'));
+            w.appendChild(bloc);
+        });
+        w.appendChild(add(s.familles, {code: '', nom: 'Nouvelle famille', famille: 'neutre', criteres: [{nom: '', detail: '', note: 0}]}, 'Famille'));
+        var pf = el('div', 'pf-pied');
+        s.pied.forEach(function (p, i) {
+            var holder = {get v() { return s.pied[i]; }, set v(x) { s.pied[i] = x; }};
+            var b = el('div', 'pf-pied-c'); b.appendChild(txt(holder, 'v', {tag: 'span'})); b.appendChild(el('div', 'pf-pied-l')); b.appendChild(ctl(s.pied, i)); pf.appendChild(b);
+        });
+        w.appendChild(pf); w.appendChild(add(s.pied, '', 'Champ'));
+        return w;
+    }
+
     function panneau(s) {
         var p = el('div', 'pf-panel no-print');
         p.appendChild(el('strong', null, 'Onglet :'));
@@ -338,7 +418,7 @@
         p.appendChild(el('span', 'pf-panel-add', null, [sl, ad]));
         return p;
     }
-    var RENDU = {cadre: rCadre, objectifs: rObjectifs, semaine: rSemaine, routine: rRoutine, evaluation: rEvaluation};
+    var RENDU = {cadre: rCadre, objectifs: rObjectifs, semaine: rSemaine, routine: rRoutine, evaluation: rEvaluation, cartes: rCartes, grille: rGrille};
 
     function majBarre() {
         bar.innerHTML = '';

@@ -183,8 +183,21 @@ DEFAUT = {
 }
 
 
-def plan_defaut():
-    return copy.deepcopy(DEFAUT)
+def plan_defaut(slug=None):
+    return copy.deepcopy(DEFAUTS.get(slug or SLUG_DEFAUT, {}).get("data", DEFAUT))
+
+
+from formation_postes import TALONNEUR, DEMI_MELEE  # noqa: E402
+
+# Plans fournis d'office (slug -> nom + contenu) ; l'ordre est celui des boutons de la page.
+DEFAUTS = {
+    SLUG_DEFAUT: {"nom": NOM_DEFAUT, "data": DEFAUT},
+    "talonneur": {"nom": "Talonneur", "data": TALONNEUR},
+    "demi-de-melee": {"nom": "Demi de mêlée", "data": DEMI_MELEE},
+}
+
+TYPES_VALIDES = ("cadre", "objectifs", "semaine", "routine", "evaluation", "cartes", "grille")
+FAMILLES = ("technique", "tactique", "physique", "mental", "defense", "neutre")
 
 
 def valider(data):
@@ -192,7 +205,7 @@ def valider(data):
     if not isinstance(data, dict) or not isinstance(data.get("sections"), list) or not data["sections"]:
         return False
     for s in data["sections"]:
-        if not isinstance(s, dict) or s.get("type") not in ("cadre", "objectifs", "semaine", "routine", "evaluation"):
+        if not isinstance(s, dict) or s.get("type") not in TYPES_VALIDES:
             return False
     return True
 
@@ -220,4 +233,11 @@ MODELES = {
                    "t1_titre": "DÉTAIL", "t1": [{"dist": "", "axe": "", "tirs": 4}], "t1_note": "",
                    "calcul_titre": "Calcul des points.", "calcul": "", "score_titre": "Score composite",
                    "pied": ["Point fort", "Point à travailler"]},
+    "cartes": {"type": "cartes", "onglet": "Nouveau thème", "kicker": "POSTE", "titre": "NOUVEAU THÈME", "sous_titre": "",
+               "cartes": [{"famille": "technique", "num": "01", "titre": "Titre de la carte", "items": ["Première ligne"]}]},
+    "grille": {"type": "grille", "onglet": "Nouvelle fiche à notes", "kicker": "POSTE · ÉVALUATION", "titre": "FICHE D'ÉVALUATION",
+               "champs": ["Joueur", "Date"], "echelle": 5,
+               "familles": [{"code": "A", "nom": "Famille", "famille": "technique",
+                             "criteres": [{"nom": "Critère", "detail": "", "note": 0}]}],
+               "pied": ["Points forts", "Axes de travail", "Synthèse"]},
 }

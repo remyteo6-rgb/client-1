@@ -4296,3 +4296,42 @@ input[type=number].pf-in{max-width:90px}
    (leurs décalages sont en pixels et ne correspondent plus aux colonnes en %). L'en-tête reste figé en haut. */
 .bjr-season.bjr-dense .bjr-table thead th:first-child, .bjr-season.bjr-dense .bjr-table .bjr-cols th:nth-child(2) { left: auto; }
 .bjr-season.bjr-dense .bjr-table tbody td:nth-child(-n+3) { position: static; left: auto; }
+
+/* ===== Plan de formation : cartes colorées par famille + fiche à notes ===== */
+.pf-fam-technique { --fam: #6b1a2b; --fam-bg: #f7e9ed; }
+.pf-fam-tactique  { --fam: #1b2540; --fam-bg: #e8ebf4; }
+.pf-fam-physique  { --fam: #2a7a55; --fam-bg: #e3f2ea; }
+.pf-fam-mental    { --fam: #a8721a; --fam-bg: #f8eed9; }
+.pf-fam-defense   { --fam: #5b3a4b; --fam-bg: #efe6eb; }
+.pf-fam-neutre    { --fam: #5d6170; --fam-bg: #eceef2; }
+.pf-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; margin-top: 14px; }
+.pf-carte { background: #fff; border: 1px solid #e3d8de; border-top: 6px solid var(--fam); border-radius: 10px; padding: 12px 16px 14px; break-inside: avoid; }
+.pf-carte-top { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.pf-carte-n { font-family: var(--font-display, 'Oswald', sans-serif); font-size: 26px; font-weight: 700; color: var(--fam); line-height: 1; }
+.pf-carte-f { margin-left: auto; background: var(--fam-bg); color: var(--fam); font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; }
+.pf-carte-t { font-family: var(--font-display, 'Oswald', sans-serif); font-size: 21px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #1b1b1b; margin: 6px 0 8px; }
+.pf-carte-l { list-style: none; margin: 0; padding: 0; }
+.pf-carte-l li { position: relative; padding: 5px 0 5px 18px; line-height: 1.4; font-size: 15px; border-top: 1px solid #f0e8ec; }
+.pf-carte-l li:first-child { border-top: 0; }
+.pf-carte-l li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--fam); }
+.pf-carte-l li .pf-ctl { margin-left: 0; }
+.pf-carte .pf-carte-top .pf-in { width: auto; max-width: 150px; }
+.pf-carte-n .pf-in, .pf-carte-top input.pf-carte-n { width: 60px; }
+
+.pf-grille-ech { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; flex-wrap: wrap; }
+.pf-grille-ech .pf-in { width: 70px; }
+.pf-gfam { background: #fff; border: 1px solid #e3d8de; border-left: 8px solid var(--fam); border-radius: 10px; margin-top: 14px; overflow: hidden; break-inside: avoid; }
+.pf-gfam-head { display: flex; align-items: center; gap: 12px; background: var(--fam-bg); padding: 8px 14px; }
+.pf-gfam-code { background: var(--fam); color: #fff; font-family: var(--font-display, 'Oswald', sans-serif); font-size: 18px; font-weight: 700; min-width: 30px; height: 30px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.pf-gfam-nom { font-family: var(--font-display, 'Oswald', sans-serif); font-size: 20px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--fam); }
+.pf-gfam-moy { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--fam); }
+.pf-grow { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-top: 1px solid #f0e8ec; flex-wrap: wrap; }
+.pf-grow-tx { flex: 1 1 280px; min-width: 0; }
+.pf-grow-nom { font-size: 16px; }
+.pf-grow-det { color: #5d6170; font-size: 14px; margin-top: 2px; }
+.pf-gnotes { display: flex; gap: 6px; }
+.pf-gn { width: 34px; height: 34px; border: 2px solid #c9ccd6; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #9aa0ad; background: #fff; }
+.pf-gn.on { background: var(--fam); border-color: var(--fam); color: #fff; }
+.pf-gn.is-click { cursor: pointer; }
+.pf-gn.is-click:hover { border-color: var(--fam); }
+@media print { .pf-cartes { grid-template-columns: repeat(2, 1fr); } .pf-gn { width: 28px; height: 28px; } }
