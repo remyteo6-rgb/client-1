@@ -16,18 +16,25 @@
 <div class="page-header no-print">
     <div>
         <h1>{{ icons.users() }} Joueurs — Saison</h1>
-        <p class="subtitle">Total sur {{ season_selected_count }} match{{ 's' if season_selected_count != 1 else '' }} sélectionné{{ 's' if season_selected_count != 1 else '' }}, tous les joueurs classés par poste (piliers, talonneurs, 2e ligne, 3e ligne, charnière, centres, ailiers / arrière).</p>
+        <p class="subtitle">{{ 'Par 80 minutes, moyenne sur' if par80 else 'Total sur' }} {{ season_selected_count }} match{{ 's' if season_selected_count != 1 else '' }} sélectionné{{ 's' if season_selected_count != 1 else '' }}, tous les joueurs classés par poste (piliers, talonneurs, 2e ligne, 3e ligne, charnière, centres, ailiers / arrière).</p>
     </div>
     <button class="btn btn-secondary" onclick="preparePrint()">{{ icons.print() }} Imprimer / Exporter PDF</button>
 </div>
 {% endif %}
 {% include "_season_select.html" %}
+{% set _ids = season_selected_ids %}
+<div class="base-toggle no-print">
+    <span class="base-toggle-l">Afficher :</span>
+    <a class="base-toggle-b{{ '' if par80 else ' on' }}" href="{{ url_for(request.endpoint, m=_ids) }}">Total saison</a>
+    <a class="base-toggle-b{{ ' on' if par80 else '' }}" href="{{ url_for(request.endpoint, m=_ids, base=80) }}">Par 80 min</a>
+    {% if par80 %}<span class="base-toggle-n">Chaque compteur est ramené à 80 minutes de jeu, d'après les minutes saisies dans Composition ; les % ne changent pas. Les joueurs sous 80 min cumulées sont grisés. La ligne « Équipe » est une moyenne par match.{% if sans_minutes %} Sans minutes saisies (non affichés) : {{ sans_minutes|join(', ') }}.{% endif %}</span>{% endif %}
+</div>
 
 {% macro bjr_val(v, cls='') %}{% if v %}<td class="{{ cls }}">{{ v|nb }}</td>{% else %}<td class="bjr-zero">·</td>{% endif %}{% endmacro %}
 {% macro bjr_bar(r) %}
 <div class="bjr-bar">
     {% for k, c in (('positives', 'pos'), ('neutres', 'neu'), ('negatives', 'neg')) %}
-    {% if r[k] %}<span class="bjr-seg bjr-seg-{{ c }}" style="flex: {{ r[k] }} 1 0;">{% if r.pct[k] >= 9 %}{{ r[k] }}{% endif %}</span>{% endif %}
+    {% if r[k] %}<span class="bjr-seg bjr-seg-{{ c }}" style="flex: {{ r[k] }} 1 0;">{% if r.pct[k] >= 9 %}{{ r[k]|nb }}{% endif %}</span>{% endif %}
     {% endfor %}
 </div>
 {% endmacro %}
@@ -64,7 +71,7 @@
             </thead>
             <tbody>
             {% for r in sl.rows %}
-                                <tr>
+                                <tr{% if r.lowmin %} class="bjr-lowmin"{% endif %}>
                     <td class="bjr-num">{% if r.number %}<span>{{ r.number }}</span>{% endif %}</td>
                     <td class="bjr-poste">{{ r.poste }}</td>
                     <td class="bjr-nom">{% if r.fiche %}<a class="bjr-fiche" href="{{ url_for('season_joueur', key=r.fiche, m=season_selected_ids) }}" title="Voir toutes ses stats">{{ r.nom }}</a>{% else %}{{ r.nom }}{% endif %}</td>
@@ -85,7 +92,7 @@
             <tfoot>
                 <tr>
                     <td colspan="2"></td>
-                    <td class="bjr-nom">Total équipe</td>
+                    <td class="bjr-nom">{{ 'Équipe (par match)' if par80 else 'Total équipe' }}</td>
                     {% for g in sl.groups %}{% for c in g.cols %}
                     {% set v = sl.total.get(c.key) %}
                     <td class="{{ 'bjr-gstart' if loop.first }}">{% if c.kind == 'pct' %}{{ (v ~ '%') if v is not none else '·' }}{% else %}{{ (v|nb) if v else '·' }}{% endif %}</td>
@@ -139,7 +146,7 @@
             </thead>
             <tbody>
             {% for r in bilan_slide.rows %}
-                <tr{% if r.number and r.number|int > 15 %} class="bjr-bench"{% endif %}>
+                <tr class="{{ 'bjr-bench' if r.number and r.number|int > 15 }}{{ ' bjr-lowmin' if r.lowmin }}">
                     <td class="bjr-num">{% if r.number %}<span>{{ r.number }}</span>{% endif %}</td>
                     <td class="bjr-poste">{{ r.poste }}</td>
                     <td class="bjr-nom">{% if r.fiche %}<a class="bjr-fiche" href="{{ url_for('season_joueur', key=r.fiche, m=season_selected_ids) }}" title="Voir toutes ses stats">{{ r.nom }}</a>{% else %}{{ r.nom }}{% endif %}</td>
@@ -158,7 +165,7 @@
             <tfoot>
                 <tr>
                     <td colspan="2"></td>
-                    <td class="bjr-nom">Total équipe</td>
+                    <td class="bjr-nom">{{ 'Équipe (par match)' if par80 else 'Total équipe' }}</td>
                     <td class="bjr-zero">·</td>
                     <td>{{ t.actions_codees|nb }}</td>
                     <td>{{ t.positives|nb }}</td><td>{{ t.neutres|nb }}</td><td>{{ t.negatives|nb }}</td>

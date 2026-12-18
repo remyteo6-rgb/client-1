@@ -4335,3 +4335,11 @@ input[type=number].pf-in{max-width:90px}
 .pf-gn.is-click { cursor: pointer; }
 .pf-gn.is-click:hover { border-color: var(--fam); }
 @media print { .pf-cartes { grid-template-columns: repeat(2, 1fr); } .pf-gn { width: 28px; height: 28px; } }
+
+/* Stats saison : choix « Total saison / Par 80 min » + joueurs sous 80 min cumulées grisés */
+.base-toggle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.base-toggle-l { font-size: 13px; font-weight: 700; color: #5d6170; text-transform: uppercase; letter-spacing: .06em; }
+.base-toggle-b { padding: 6px 14px; border: 1px solid #d7c9d0; border-radius: 999px; background: #fff; color: #530d34; font-weight: 700; font-size: 14px; text-decoration: none; }
+.base-toggle-b.on { background: #530d34; border-color: #530d34; color: #fff; }
+.base-toggle-n { flex-basis: 100%; font-size: 13px; color: #5d6170; line-height: 1.45; }
+.bjr-table tr.bjr-lowmin td { opacity: .5; }

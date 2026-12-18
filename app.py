@@ -5199,6 +5199,30 @@ def _season_player_tables_calc(selected):
     return out
 
 
+def _tables_par_80(tabs, selected):
+    """Tableaux joueurs de la saison ramenés à 80 minutes de jeu : chaque compteur d'un joueur est
+    multiplié par 80 / (ses minutes cumulées, saisies sur la page Composition) ; les pourcentages ne
+    changent pas. Un joueur sans minutes saisies ne peut pas être ramené à 80 min : il est écarté et
+    renvoyé à part. La ligne « équipe » devient une moyenne par match (un match = 80 min).
+    Ne modifie pas `tabs` (résultat mis en cache)."""
+    minutes = _season_minutes(selected)
+    n = max(1, len(selected))
+    est_compteur = lambda k, v: (isinstance(v, (int, float)) and not isinstance(v, bool) and not k.endswith("_pct"))
+    sans, out = set(), {}
+    for k, t in tabs.items():
+        rows = []
+        for r in t["rows"]:
+            mn = minutes.get(r["name"])
+            if not mn:
+                sans.add(r["name"])
+                continue
+            f = 80.0 / mn
+            rows.append({kk: (round(v * f, 2) if est_compteur(kk, v) else v) for kk, v in r.items()})
+        tot = {kk: (round(v / n, 2) if est_compteur(kk, v) else v) for kk, v in (t.get("totals") or {}).items()}
+        out[k] = {"rows": rows, "totals": tot}
+    return out, sorted(sans), minutes
+
+
 def _season_minutes(selected):
     """Minutes jouées en TOTAL sur les matchs sélectionnés, par code joueur du XML : les
     minutes saisies sur la page Composition de chaque match (nom du cahier) sont rattachées
@@ -5253,6 +5277,11 @@ def season_rucks():
 def season_joueurs(seulement=None):
     selected, ctx = _season_common("rucks" if seulement == "rucks" else "joueurs")
     tabs = _season_player_tables(selected)
+    par80 = request.args.get("base") == "80"
+    sans_minutes = []
+    if par80:
+        tabs, sans_minutes, _mn = _tables_par_80(tabs, selected)
+        sans_minutes = [_joueur_nom_affiche(n, None) for n in sans_minutes]
     attack_table, defense_table = tabs["attack"], tabs["defense"]
     ruck_table, bilan_table = tabs["ruck"], tabs["bilan"]
     # Ordre : celui de la dernière composition saisie parmi les matchs sélectionnés (comme
@@ -5287,11 +5316,30 @@ def season_joueurs(seulement=None):
     for sl in detail_slides:
         for r in sl["rows"]:
             r["number"] = None
-    activity_slide = _activity_slide(bilan_slide, player_cards, compute_player_activity(_season_instances(selected)))
+    activity = compute_player_activity(_season_instances(selected))
+    if par80:
+        # Activité ramenée à 80 min (même facteur que les compteurs) ; l'équipe = moyenne par match.
+        act_equipe = {q: sum((a.get(q) or 0) for a in activity.values()) / max(1, len(selected)) for q in ("0-20", "20-40", "40-60", "60-80")}
+        activity = {n: {q: round((v or 0) * 80.0 / _mn[n], 2) for q, v in a.items()} for n, a in activity.items() if _mn.get(n)}
+    activity_slide = _activity_slide(bilan_slide, player_cards, activity)
     for r in activity_slide["rows"]:
         r["number"] = None
+    if par80:
+        for r in activity_slide["rows"]:
+            r["per_min"] = _nbs(r["total"] / 80) if r["total"] else None
+        tt = sum(act_equipe.values())
+        mx = max(act_equipe.values()) if tt else 0
+        activity_slide["total"] = {"q": {q: round(v, 2) for q, v in act_equipe.items()}, "total": round(tt, 2),
+                                   "pic": next((q for q, v in act_equipe.items() if v == mx), None) if tt else None}
+    if par80:
+        # Joueurs sous 80 min cumulées : valeurs « par 80 min » peu fiables, affichées grisées.
+        peu = {r["nom"] for r in bilan_slide["rows"] if (r.get("minutes") or 0) < 80}
+        for sl in [bilan_slide, activity_slide] + detail_slides:
+            for r in sl["rows"]:
+                r["lowmin"] = r.get("nom") in peu
     return render_template("season_joueurs.html", bilan_slide=bilan_slide, detail_slides=detail_slides,
-                           activity_slide=activity_slide, player_baselines={}, seulement=seulement, **ctx)
+                           activity_slide=activity_slide, player_baselines={}, seulement=seulement,
+                           par80=par80, sans_minutes=sans_minutes, **ctx)
 
 
 # ---- Comparateur de deux joueurs du même poste (radar) ---------------------------------
