@@ -5264,9 +5264,9 @@ def compute_player_comparison(instances, player_a, player_b):
 SQUAD_ROSTER = {
     "Pilier": ["Alifanety", "Griffault", "Hattouma", "Masson", "Pargade", "Peters",
                "Pouye Tokotuu", "Pouypoudat", "Suicmez", "Tambo-Fantcho"],
-    "Talonneur": ["Everitt", "Freynet", "Malinowski", "Thibeau"],
+    "Talonneur": ["Coetzee", "Everitt", "Freynet", "Malinowski", "Thibeau"],
     "2ème ligne": ["Augustyn", "Fukwamoko", "Girou", "Niuhina", "Salikikoro", "Schuster", "Zapedowski"],
-    "3ème ligne": ["Argenton", "Camara", "Coetzee", "Combrinck", "Fukwamoko", "Gardrat", "Gazzotti",
+    "3ème ligne": ["Argenton", "Camara", "Combrinck", "Fukwamoko", "Gardrat", "Gazzotti",
                    "Heraud", "Ibsaiene", "Jacobs", "Silvain Pouvreau", "Trebuchaire", "Valette"],
     "Charnière": ["Hutteau", "Laussucq", "Memet", "Poigneau", "Trillo", "Vaillier"],
     "Centre": ["Drault", "Duguay", "Favrau", "Lee", "Said"],
