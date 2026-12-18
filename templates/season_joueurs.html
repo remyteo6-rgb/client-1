@@ -27,7 +27,7 @@
     <span class="base-toggle-l">Afficher :</span>
     <a class="base-toggle-b{{ '' if par80 else ' on' }}" href="{{ url_for(request.endpoint, m=_ids) }}">Total saison</a>
     <a class="base-toggle-b{{ ' on' if par80 else '' }}" href="{{ url_for(request.endpoint, m=_ids, base=80) }}">Par 80 min</a>
-    {% if par80 %}<span class="base-toggle-n">Chaque compteur est ramené à 80 minutes de jeu, d'après les minutes saisies dans Composition ; les % ne changent pas. Les joueurs sous 80 min cumulées sont grisés. La ligne « Équipe » est une moyenne par match.{% if sans_minutes %} Sans minutes saisies (non affichés) : {{ sans_minutes|join(', ') }}.{% endif %}</span>{% endif %}
+    {% if par80 %}<span class="base-toggle-n">Dès 80 minutes cumulées, chaque compteur est ramené à 80 minutes de jeu (minutes saisies dans Composition) ; les % ne changent pas. Sous 80 minutes cumulées, le joueur garde ses chiffres réels, jamais multipliés, et sa ligne est grisée. La ligne « Équipe » est une moyenne par match.{% if sans_minutes %} Sans minutes saisies (non affichés) : {{ sans_minutes|join(', ') }}.{% endif %}</span>{% endif %}
 </div>
 
 {% macro bjr_val(v, cls='') %}{% if v %}<td class="{{ cls }}">{{ v|nb }}</td>{% else %}<td class="bjr-zero">·</td>{% endif %}{% endmacro %}

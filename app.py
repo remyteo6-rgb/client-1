@@ -5236,12 +5236,18 @@ def _season_player_tables_calc(selected):
     return out
 
 
+def _facteur_80(minutes):
+    """Facteur « par 80 min » d'un joueur : 80 / minutes cumulées, mais 1 (chiffres réels, jamais
+    multipliés) tant qu'il n'a pas 80 minutes cumulées : extrapoler 10 minutes à 80 n'aurait pas de sens."""
+    return 80.0 / minutes if minutes >= 80 else 1.0
+
+
 def _tables_par_80(tabs, selected):
     """Tableaux joueurs de la saison ramenés à 80 minutes de jeu : chaque compteur d'un joueur est
     multiplié par 80 / (ses minutes cumulées, saisies sur la page Composition) ; les pourcentages ne
     changent pas. Un joueur sans minutes saisies ne peut pas être ramené à 80 min : il est écarté et
     renvoyé à part. La ligne « équipe » devient une moyenne par match (un match = 80 min).
-    Ne modifie pas `tabs` (résultat mis en cache)."""
+    Sous 80 min cumulées, les chiffres restent réels (voir _facteur_80). Ne modifie pas `tabs` (résultat mis en cache)."""
     minutes = _season_minutes(selected)
     n = max(1, len(selected))
     est_compteur = lambda k, v: (isinstance(v, (int, float)) and not isinstance(v, bool) and not k.endswith("_pct"))
@@ -5253,7 +5259,7 @@ def _tables_par_80(tabs, selected):
             if not mn:
                 sans.add(r["name"])
                 continue
-            f = 80.0 / mn
+            f = _facteur_80(mn)
             rows.append({kk: (round(v * f, 2) if est_compteur(kk, v) else v) for kk, v in r.items()})
         tot = {kk: (round(v / n, 2) if est_compteur(kk, v) else v) for kk, v in (t.get("totals") or {}).items()}
         out[k] = {"rows": rows, "totals": tot}
@@ -5357,13 +5363,14 @@ def season_joueurs(seulement=None):
     if par80:
         # Activité ramenée à 80 min (même facteur que les compteurs) ; l'équipe = moyenne par match.
         act_equipe = {q: sum((a.get(q) or 0) for a in activity.values()) / max(1, len(selected)) for q in ("0-20", "20-40", "40-60", "60-80")}
-        activity = {n: {q: round((v or 0) * 80.0 / _mn[n], 2) for q, v in a.items()} for n, a in activity.items() if _mn.get(n)}
+        activity = {n: {q: round((v or 0) * _facteur_80(_mn[n]), 2) for q, v in a.items()} for n, a in activity.items() if _mn.get(n)}
     activity_slide = _activity_slide(bilan_slide, player_cards, activity)
     for r in activity_slide["rows"]:
         r["number"] = None
     if par80:
         for r in activity_slide["rows"]:
-            r["per_min"] = _nbs(r["total"] / 80) if r["total"] else None
+            mn = _mn.get(r.get("name")) or 0
+            r["per_min"] = _nbs(r["total"] / max(mn, 80)) if r["total"] and mn else None
         tt = sum(act_equipe.values())
         mx = max(act_equipe.values()) if tt else 0
         activity_slide["total"] = {"q": {q: round(v, 2) for q, v in act_equipe.items()}, "total": round(tt, 2),
