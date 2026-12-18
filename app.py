@@ -1598,6 +1598,7 @@ ALIAS_JOUEURS = {
     "alifenety": "Alifanety", "alefenty": "Alifanety",
     "tambo fantcho": "Tambo Fancho",
     "combrick": "Combrink", "combrinck": "Combrink",
+    "coetze": "Coetzee",
 }
 # Le nom retenu lui-même est aussi une clé : « COMBRINK » (autre casse dans un XML) se regroupe avec « Combrink ».
 ALIAS_JOUEURS.update({_parser._normalize_tag(v).casefold(): v for v in set(ALIAS_JOUEURS.values())})
