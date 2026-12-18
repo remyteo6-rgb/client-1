@@ -1592,6 +1592,42 @@ def _hors_amicaux(matchs):
     return [m for m in matchs if not _est_amical(m)]
 
 
+# Un même joueur tagué sous plusieurs orthographes dans les XML Sportscode : ses stats sont regroupées sous
+# le nom retenu (clé = nom normalisé : minuscules, sans accents). Appliqué à la lecture, rien n'est modifié en base.
+ALIAS_JOUEURS = {
+    "alifenety": "Alifanety", "alefenty": "Alifanety",
+    "tambo fantcho": "Tambo Fancho",
+    "combrick": "Combrink",
+}
+
+
+def _alias_joueur(code):
+    return ALIAS_JOUEURS.get(_parser._normalize_tag(code).casefold(), code) if code else code
+
+
+def _appliquer_alias_joueurs(m):
+    """Réécrit, dans les instances et l'ordre des boutons d'un match, les orthographes alternatives d'un
+    joueur vers son nom retenu (voir ALIAS_JOUEURS). Les instances concernées sont copiées."""
+    out = []
+    for inst in m.get("instances") or []:
+        code = inst.get("code_raw")
+        nouveau = _alias_joueur(code)
+        if nouveau != code:
+            inst = dict(inst)
+            inst["code_raw"] = nouveau
+            if inst.get("category") == code:
+                inst["category"] = nouveau
+        out.append(inst)
+    m["instances"] = out
+    vus, ordre = set(), []
+    for n in m.get("row_order") or []:
+        n = _alias_joueur(n)
+        if n not in vus:
+            vus.add(n)
+            ordre.append(n)
+    m["row_order"] = ordre
+
+
 def _row_to_match(row):
     cle_disc = _cle_disc_ind(row)
     emp = _empreinte_ligne(row)
@@ -1606,6 +1642,7 @@ def _row_to_match(row):
     m["player_match_stats"] = json.loads(m.pop("player_match_stats_json", None) or "{}")
     m["ubb_overview"] = json.loads(m.pop("ubb_overview_json", None) or "{}")
     m["_cle_row"] = emp
+    _appliquer_alias_joueurs(m)
     # Nouvelle grille de codage individuelle : ses labels sont réécrits aussi dans l'ancienne écriture, pour
     # que toutes les pages lisent les deux grilles (voir parser.traduire_grille). Rien n'est modifié en base.
     m["instances"] = _parser.traduire_grille(m["instances"])
