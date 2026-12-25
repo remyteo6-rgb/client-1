@@ -2341,6 +2341,7 @@ def compute_touches_page(instances, manual=None):
         if zn:
             zsegs.append((float(i.get("start") or 0), float(i.get("end") or 0), zn))
     zsegs.sort(key=lambda z: z[0])
+    manual = recaler_cles(manual or {}, [i.get("start") for i in touches])
     rows, cumul = [], 0
     for n, inst in enumerate(touches, start=1):
         vals = {_normalize_tag(l.get("text")) for l in inst.get("labels") or []
@@ -5638,6 +5639,14 @@ def compute_possession_board(instances, overrides=None, touches_manual=None):
         for c in codes:
             wanted[c] = sec
     rows = {sec: [] for sec, _t, _c in POSSESSION_BOARD}
+    if overrides:
+        starts = {}
+        for inst in instances:
+            tk = _normalize_tag(inst.get("code_raw")).split()
+            if len(tk) >= 2 and tk[0] == "UBB" and wanted.get(" ".join(tk[1:])):
+                starts.setdefault(wanted[" ".join(tk[1:])], []).append(inst.get("start"))
+        overrides = {sec: (recaler_cles(v, starts.get(sec, [])) if isinstance(v, dict) else v)
+                     for sec, v in overrides.items()}
     for inst in instances:
         tokens = _normalize_tag(inst.get("code_raw")).split()
         if len(tokens) < 2 or tokens[0] != "UBB":
@@ -5773,6 +5782,35 @@ def gold_entry_key(start):
     """Identifiant stable d'une entrée (début de l'instance dans la vidéo), qui sert à
     retrouver ses corrections manuelles."""
     return f"{float(start or 0):.2f}"
+
+
+def recaler_cles(saved, starts, tol=1.0):
+    """Rattache les saisies manuelles (clé = début de l'action, au centième) aux actions du fichier actuel.
+    Quand un XML est remplacé ou recodé, une action peut bouger de quelques centièmes de seconde : sa saisie
+    n'était alors plus retrouvée. Une clé qui ne correspond à aucune action est donc rapprochée de l'action
+    la plus proche (à `tol` secondes près), une action n'héritant que d'une seule saisie. Lecture seule : rien
+    n'est modifié en base. Les lignes ajoutées à la main (« m1-3 ») et les clés qui correspondent déjà restent telles quelles."""
+    if not saved:
+        return saved
+    cles = {gold_entry_key(t): float(t or 0) for t in starts}
+    out = {k: v for k, v in saved.items() if k in cles or not re.fullmatch(r"-?\d+(\.\d+)?", str(k))}
+    orphelines = []
+    for k, v in saved.items():
+        if k in out:
+            continue
+        try:
+            orphelines.append((float(k), k, v))
+        except ValueError:
+            out[k] = v
+    libres = {c: t for c, t in cles.items() if c not in out}
+    for t0, k, v in sorted(orphelines):
+        if not libres:
+            break
+        c, t = min(libres.items(), key=lambda x: abs(x[1] - t0))
+        if abs(t - t0) <= tol:
+            out[c] = v
+            del libres[c]
+    return out
 
 
 # Groupe de labels « possession à l'origine de l'entrée » (Touche, Jeu, Mêlée, JAP...)
@@ -5911,6 +5949,19 @@ def compute_zone_gold_log(instances, own_points=None, adverse_points=None, overr
     events = _scoring_events(instances, adv_token)
     period_of = _period_lookup(instances)
     half_time = detect_half_time(instances)
+    if overrides:
+        starts = {"own": [], "adverse": []}
+        for inst in instances:
+            tk = _normalize_tag(inst.get("code_raw")).split()
+            if "GOLD" not in tk:
+                continue
+            if not any(_normalize_tag(l.get("group")) in ZONE_GOLD_RESULT_GROUPS for l in inst.get("labels") or []):
+                continue
+            adv = (tk[-1] in ("A", "ADV", "ADVERSE") or tk[0] in ("ADV", "ADVERSE")
+                   or (adv_token and tk[0] == adv_token))
+            starts["adverse" if adv else "own"].append(inst.get("start"))
+        overrides = {side: (recaler_cles(v, starts.get(side, [])) if side in starts and isinstance(v, dict) else v)
+                     for side, v in overrides.items()}
     for inst in instances:
         tokens = _normalize_tag(inst.get("code_raw")).split()
         if "GOLD" not in tokens:
