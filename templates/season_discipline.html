@@ -124,6 +124,19 @@
             <span class="dis-types-carton"><i class="dis-card"></i> Jaunes <b>{{ cartons.jaunes }}</b></span>
             <span class="dis-types-carton"><i class="dis-card dis-card-red"></i> Rouges <b>{{ cartons.rouges }}</b></span>
         </div>
+        {% if cartons_joueurs %}
+        <div class="dis-cartons-joueurs">
+            <span class="dis-cat-label">Cartons par joueur</span>
+            <table class="dis-table dis-cj-table">
+                <thead><tr><th></th><th class="dis-num"><i class="dis-card"></i> Jaunes</th><th class="dis-num"><i class="dis-card dis-card-red"></i> Rouges</th><th class="dis-num">Total</th></tr></thead>
+                <tbody>
+                {% for c in cartons_joueurs %}
+                <tr><th>{{ c.name }}</th><td class="dis-num">{{ c.jaunes or '–' }}</td><td class="dis-num">{{ c.rouges or '–' }}</td><td class="dis-num"><b>{{ c.total }}</b></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
         {% if fautes_groupes.sans_detail %}
         <p class="dis-types-note">{{ icons.warning() }} Pas de détail des fautes saisi pour : {{ fautes_groupes.sans_detail|join(', ') }}.</p>
         {% endif %}

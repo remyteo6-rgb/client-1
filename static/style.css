@@ -4343,3 +4343,10 @@ input[type=number].pf-in{max-width:90px}
 .base-toggle-b.on { background: #530d34; border-color: #530d34; color: #fff; }
 .base-toggle-n { flex-basis: 100%; font-size: 13px; color: #5d6170; line-height: 1.45; }
 .bjr-table tr.bjr-lowmin td { opacity: .5; }
+
+/* Discipline saison : décompte des cartons par joueur */
+.dis-cartons-joueurs { margin:6px 14px 10px; padding-top:8px; border-top:1px solid #e3c9d1; }
+.dis-cartons-joueurs .dis-cat-label { margin:0 0 4px; font-size:1.05rem; display:block; }
+.dis-cj-table { width:100%; }
+.dis-cj-table th, .dis-cj-table td { padding:3px 6px; font-size:.9rem; }
+.dis-cj-table thead th .dis-card { width:11px; height:15px; vertical-align:-2px; margin-right:3px; }

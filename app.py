@@ -7918,7 +7918,12 @@ def season_discipline():
     return render_template("season_discipline.html", data=data, suivi=suivi, assets=assets, fmt=_avg_fmt,
                            fautes_groupes=_fautes_par_groupe(selected),
                            cartons={"jaunes": sum(p["jaunes"] for p in players.values()),
-                                    "rouges": sum(p["rouges"] for p in players.values())}, **ctx)
+                                    "rouges": sum(p["rouges"] for p in players.values())},
+                           cartons_joueurs=sorted(
+                               ({"name": p["name"], "jaunes": p["jaunes"], "rouges": p["rouges"],
+                                 "total": p["jaunes"] + p["rouges"]}
+                                for p in players.values() if p["jaunes"] or p["rouges"]),
+                               key=lambda c: (-c["total"], -c["rouges"], c["name"])), **ctx)
 
 
 @app.route("/season/entrainement", methods=["GET", "POST"])
