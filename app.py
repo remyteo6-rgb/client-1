@@ -10183,6 +10183,42 @@ def admin_controle_discipline():
     return render_template("admin_controle_discipline.html", matchs=out)
 
 
+@app.route("/admin/controle-grille")
+@admin_required
+def admin_controle_grille():
+    """Pour chaque match : codé avec l'ancienne grille individuelle (action = label « Joueurs Off »), la
+    nouvelle (un groupe par action) ou un mélange des deux, + défauts de codage restants (action sans qualité,
+    doublon, groupe inconnu). Lecture seule, sur les XML tels qu'importés."""
+    out = []
+    for r in get_db().execute("SELECT id FROM matches ORDER BY COALESCE(match_date, created_at), id").fetchall():
+        m = _get_match_or_404(r["id"])
+        brut = [{k: v for k, v in i.items() if k != "_disc_ind"} for i in (m["instances"] or [])]
+        if not brut:
+            out.append({"m": m, "statut": "vide", "n_nv": 0, "n_anc": 0, "defauts": {}, "exemples": []})
+            continue
+        noms = _parser._new_convention_player_names(_parser.traduire_grille(brut))
+        n_nv = n_anc = 0
+        for inst in brut:
+            if inst.get("code_raw") not in noms or not inst.get("labels"):
+                continue
+            if _parser._traduire_instance(inst):
+                n_nv += 1
+            elif any(_parser._normalize_tag(l.get("group")) in _parser.GROUPES_ACTIONS_INDIV for l in inst["labels"]):
+                n_anc += 1
+        statut = "nouvelle" if n_nv and not n_anc else ("mixte" if n_nv else ("ancienne" if n_anc else "aucun"))
+        defauts, exemples = {}, []
+        if n_nv:
+            ctl = _parser.controle_codage(brut)
+            for c in ctl:
+                defauts[c["type"]] = defauts.get(c["type"], 0) + 1
+            exemples = ctl[:8]
+        out.append({"m": m, "statut": statut, "n_nv": n_nv, "n_anc": n_anc, "defauts": defauts, "exemples": exemples})
+        del m, brut
+    import gc
+    gc.collect()
+    return render_template("admin_controle_grille.html", matchs=out)
+
+
 @app.route("/admin/postes-stats")
 @admin_required
 def admin_postes_stats():

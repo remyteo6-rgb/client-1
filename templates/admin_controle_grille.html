@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_ppid_icons.html" as icons %}
+{% block title %}Contrôle de la grille individuelle{% endblock %}
+{% block content %}
+<div class="page-header no-print">
+    <div>
+        <h1>{{ icons.criteria() }} Contrôle de la grille individuelle</h1>
+        <p class="subtitle">Pour chaque match : codé avec l'<strong>ancienne grille</strong> (l'action est un label du groupe « Joueurs Off »), la <strong>nouvelle grille</strong> (un groupe de labels par action) ou un <strong>mélange</strong>. Les défauts listés (action sans qualité, doublon, groupe de labels non lu) ne concernent que les instances codées avec la nouvelle grille. Les matchs « ancienne grille » sont lus par le site, mais sans les colonnes propres à la nouvelle (soutiens par rang, offloads détaillés, jeu aérien…).</p>
+    </div>
+</div>
+<div class="card">
+<table class="stat-table zebra-table">
+    <thead><tr><th>Match</th><th>Grille</th><th>Instances nouvelle</th><th>Instances ancienne</th><th>Défauts de codage</th></tr></thead>
+    <tbody>
+    {% for x in matchs %}
+    <tr>
+        <td><a href="{{ url_for('match_joueurs', match_id=x.m['id']) }}">{{ match_title(x.m) }}</a></td>
+        <td>{% if x.statut == 'nouvelle' %}<strong>Nouvelle</strong>{% elif x.statut == 'ancienne' %}<span class="stat-neg">Ancienne</span>{% elif x.statut == 'mixte' %}<span class="stat-neg">Mélange</span>{% elif x.statut == 'vide' %}<em>pas d'instances</em>{% else %}<em>aucun codage indiv.</em>{% endif %}</td>
+        <td>{{ x.n_nv }}</td><td>{{ x.n_anc }}</td>
+        <td>{% if x.defauts %}{% for k, n in x.defauts.items() %}{{ n }} {{ {'sans_qualite':'sans qualité','doublon':'doublon','inconnu':'groupe inconnu'}.get(k, k) }}{{ ' · ' if not loop.last }}{% endfor %}{% elif x.n_nv %}aucun{% else %}—{% endif %}</td>
+    </tr>
+    {% if x.exemples %}
+    <tr><td colspan="5"><small>{% for e in x.exemples %}{{ e.temps }} {{ e.joueur }} — {{ e.detail }}{{ ' · ' if not loop.last }}{% endfor %}{% if x.defauts.values()|sum > x.exemples|length %} …{% endif %}</small></td></tr>
+    {% endif %}
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}
