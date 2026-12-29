@@ -10192,7 +10192,9 @@ def admin_controle_grille():
     out = []
     for r in get_db().execute("SELECT id FROM matches ORDER BY COALESCE(match_date, created_at), id").fetchall():
         m = _get_match_or_404(r["id"])
-        brut = [{k: v for k, v in i.items() if k != "_disc_ind"} for i in (m["instances"] or [])]
+        # Instances telles qu'importées (avant la traduction de grille faite au chargement du match).
+        brut = json.loads(get_db().execute("SELECT instances_json FROM matches WHERE id = %s", (r["id"],)).fetchone()["instances_json"] or "[]")
+        m.pop("instances", None)
         if not brut:
             out.append({"m": m, "statut": "vide", "n_nv": 0, "n_anc": 0, "defauts": {}, "exemples": []})
             continue
@@ -10203,7 +10205,7 @@ def admin_controle_grille():
                 continue
             if _parser._traduire_instance(inst):
                 n_nv += 1
-            elif any(_parser._normalize_tag(l.get("group")) in _parser.GROUPES_ACTIONS_INDIV for l in inst["labels"]):
+            elif any(_parser._normalize_tag(l.get("group")) == "JOUEURS OFF" for l in inst["labels"]):
                 n_anc += 1
         statut = "nouvelle" if n_nv and not n_anc else ("mixte" if n_nv else ("ancienne" if n_anc else "aucun"))
         defauts, exemples = {}, []
