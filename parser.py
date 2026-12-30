@@ -2583,6 +2583,13 @@ def _offloads_detail(qualif):
             {"label": "Négatifs", "tone": "bil-tile-red", "count": qualif.get("-", 0)}]
 
 
+def _tranche_depuis_temps(inst, minute_fn):
+    """Tranche 0-20 / 20-40 / 40-60 / 60-80 d'une instance d'après son temps de jeu (mi-temps retirée)."""
+    if not minute_fn or inst.get("start") is None:
+        return None
+    return POSSESSION_QUARTER_ORDER[min(3, int(minute_fn(inst["start"]) // 20))]
+
+
 @memo_contenu
 def compute_bilan_attaque(instances, own_points=None):
     """Page "Bilan attaque" du rapport. Renvoie None si le match n'est pas tagué avec
@@ -2593,6 +2600,7 @@ def compute_bilan_attaque(instances, own_points=None):
     contacts = Counter()
     vitesse = Counter()
     def_battus = Counter()
+    def_battus_joueurs = Counter()
     offload_qualif = Counter()
     offload_team = Counter()
     joueurs_def_battus = set()
@@ -2605,6 +2613,7 @@ def compute_bilan_attaque(instances, own_points=None):
     # au lieu de 18, 18 offloads au lieu de 14 — rapport individuel du staff).
     adv_token = _detect_adverse_token(instances)
     team_tokens = {"UBB", "ADV", "ADVERSE"} | ({adv_token} if adv_token else set())
+    minute_fn = _game_minute_fn(instances)[0] if instances else None
 
     for inst in instances:
         code = _normalize_tag(inst.get("code_raw"))
@@ -2632,9 +2641,13 @@ def compute_bilan_attaque(instances, own_points=None):
             if groupe == "VITESSE RUCK":
                 vitesse[texte] += 1
             elif groupe == "DEF BATTUS":
-                # Qualificatif du plaquage cassé (RING / CORDE), porté par le code
-                # d'équipe.
-                def_battus[texte] += 1
+                # Qualificatif du plaquage cassé (RING / CORDE). Anciens fichiers : porté par le code
+                # d'équipe. Nouvelle grille : posé sur chaque joueur, et qui fait foi (le code d'équipe
+                # « UBB Def battus » en est alors un doublon, parfois incomplet).
+                if is_team_code:
+                    def_battus[texte] += 1
+                else:
+                    def_battus_joueurs[texte] += 1
             elif is_team_code and groupe in ("OFFLOAD", "OFFLOADS", "OFLLOAD", "OFLLOADS"):
                 # Ligne « UBB Offloads » qualifiée Super / + Gardé / - Gardé / Perdu
                 # (XML d'Agen, octobre 2026) : c'est elle qui fait foi pour la répartition.
@@ -2652,8 +2665,11 @@ def compute_bilan_attaque(instances, own_points=None):
                 # est celui des joueurs, pas celui du code d'équipe.
                 if texte == "DEF BATTUS":
                     joueurs_def_battus.add(code)
-                    if quart:
-                        par_quart["plaquages_casses"][quart] += 1
+                    # Sans label Chrono sur le joueur (cas des XML 2026-27), la tranche est déduite du
+                    # temps de jeu (mi-temps retirée) pour que « Par période » ne reste pas vide.
+                    q_db = quart or _tranche_depuis_temps(inst, minute_fn)
+                    if q_db:
+                        par_quart["plaquages_casses"][q_db] += 1
 
     if not found:
         return None
@@ -2670,7 +2686,14 @@ def compute_bilan_attaque(instances, own_points=None):
     # des joueurs (anciens fichiers).
     offloads = count_team_offloads(instances) or sum(actions.get(k, 0) for k in PLAYER_ACTION_OFFLOAD)
     lignes_def_battus = team_def_battus_lines(instances)
-    if lignes_def_battus:
+    # Nouvelle grille : défenseurs battus, Ring / Corde et période lus UNIQUEMENT sur les codages
+    # individuels (le code d'équipe n'est plus utilisé).
+    def_battus_indiv = any(def_battus_joueurs.get(k) for k in ("RING", "RINGS", "CORDE", "CORDES"))
+    if def_battus_indiv:
+        def_battus = def_battus_joueurs
+        plaquages_casses = actions.get("DEF BATTUS", 0) or (
+            def_battus.get("RING", 0) + def_battus.get("RINGS", 0) + def_battus.get("CORDE", 0) + def_battus.get("CORDES", 0))
+    elif lignes_def_battus:
         plaquages_casses = len(lignes_def_battus)
         # Répartition par tranche lue sur les mêmes lignes ; si certaines n'ont pas de label
         # Chrono, on garde celle des joueurs plutôt que d'afficher des tranches incomplètes.
